@@ -47,6 +47,7 @@ data "aws_iam_policy_document" "github_actions_deploy" {
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
       "ecr:UploadLayerPart",
+      "ecr:BatchGetImage",
     ]
     resources = [for r in aws_ecr_repository.app : r.arn]
   }
