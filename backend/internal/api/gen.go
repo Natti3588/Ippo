@@ -93,11 +93,11 @@ type Post struct {
 
 // PostPage 投稿一覧の1ページ分。 1ページは10件で固定
 type PostPage struct {
-	// HasNext 次のページがあるかどうか。 総ページ数と総件数は返さない
-	HasNext bool `json:"hasNext"`
-
 	// Items このページの投稿。 最大10件
 	Items []PostSummary `json:"items"`
+
+	// TotalPages 投稿一覧の総ページ数。 1ページ10件で数え、投稿が0件でも1
+	TotalPages int32 `json:"totalPages"`
 }
 
 // PostSummary 一覧に並べる投稿。 本文は先頭200文字までしか含まない
@@ -224,7 +224,7 @@ type PostsListParams struct {
 	// Sort 投稿一覧の並び順
 	Sort *ListPostsQuerySort `form:"sort,omitempty" json:"sort,omitempty"`
 
-	// Page ページ番号（1始まり・1ページ10件）
+	// Page ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる
 	Page *ListPostsQueryPage `form:"page,omitempty" json:"page,omitempty"`
 }
 
@@ -233,7 +233,7 @@ type TopicsListPostsParams struct {
 	// Sort 投稿一覧の並び順
 	Sort *ListPostsQuerySort `form:"sort,omitempty" json:"sort,omitempty"`
 
-	// Page ページ番号（1始まり・1ページ10件）
+	// Page ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる
 	Page *ListPostsQueryPage `form:"page,omitempty" json:"page,omitempty"`
 }
 
