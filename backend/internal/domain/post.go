@@ -35,6 +35,6 @@ type PostSummary struct {
 
 // PostPage は投稿一覧の1ページ分を表す。
 type PostPage struct {
-	Items   []PostSummary
-	HasNext bool
+	Items      []PostSummary
+	TotalPages int32
 }
