@@ -13,17 +13,31 @@ import (
 
 type fakePagingRepository struct {
 	BoardRepository
-	posts   []domain.PostSummary
-	limit   int32
-	offset  int32
-	topicID string
+	posts        []domain.PostSummary
+	count        int64
+	countErr     error
+	countTopicID string
+	listCalled   bool
+	limit        int32
+	offset       int32
+	topicID      string
 }
 
 func (r *fakePagingRepository) GetTopic(_ context.Context, _ string) (domain.Topic, error) {
 	return domain.Topic{Id: "topic-id"}, nil
 }
 
+func (r *fakePagingRepository) CountPosts(_ context.Context) (int64, error) {
+	return r.count, r.countErr
+}
+
+func (r *fakePagingRepository) CountPostsByTopic(_ context.Context, topicID string) (int64, error) {
+	r.countTopicID = topicID
+	return r.count, r.countErr
+}
+
 func (r *fakePagingRepository) ListPostsByTopic(_ context.Context, topicID string, _ domain.SortOrder, _ string, limit, offset int32) ([]domain.PostSummary, error) {
+	r.listCalled = true
 	r.topicID = topicID
 	r.limit = limit
 	r.offset = offset
@@ -31,76 +45,92 @@ func (r *fakePagingRepository) ListPostsByTopic(_ context.Context, topicID strin
 }
 
 func (r *fakePagingRepository) ListPosts(_ context.Context, _ domain.SortOrder, _ string, limit, offset int32) ([]domain.PostSummary, error) {
+	r.listCalled = true
 	r.limit = limit
 	r.offset = offset
 	return r.posts, nil
 }
 
+// pagingMethods は、トピック別とすべての一覧の両方に同じテストを当てるための表。
+var pagingMethods = []struct {
+	name        string
+	call        func(s *BoardService, page int32) (domain.PostPage, error)
+	wantTopicID string
+}{
+	{
+		name: "ListPostsByTopic",
+		call: func(s *BoardService, page int32) (domain.PostPage, error) {
+			return s.ListPostsByTopic(context.Background(), "study-method", domain.SortPopular, "", page)
+		},
+		wantTopicID: "topic-id",
+	},
+	{
+		name: "ListPosts",
+		call: func(s *BoardService, page int32) (domain.PostPage, error) {
+			return s.ListPosts(context.Background(), domain.SortPopular, "", page)
+		},
+		wantTopicID: "",
+	},
+}
+
 func TestListPostsPaging(t *testing.T) {
 	tests := []struct {
-		name        string
-		rows        int
-		page        int32
-		wantItems   int
-		wantHasNext bool
-		wantOffset  int32
+		name           string
+		count          int64
+		rows           int // 一覧のクエリが返す件数
+		page           int32
+		wantTotalPages int32
+		wantListCalled bool
+		wantOffset     int32
 	}{
-		{"11件返れば次がある", 11, 1, 10, true, 0},
-		{"10件ちょうどなら次は無い", 10, 1, 10, false, 0},
-		{"10件に満たない", 9, 1, 9, false, 0},
-		{"1件も無い", 0, 1, 0, false, 0},
-		{"3ページ目は20件飛ばす", 11, 3, 10, true, 20},
+		{"0件でも1ページ目はある", 0, 0, 1, 1, true, 0},
+		{"9件は1ページ", 9, 9, 1, 1, true, 0},
+		{"10件ちょうどは1ページ", 10, 10, 1, 1, true, 0},
+		{"11件は2ページ", 11, 10, 1, 2, true, 0},
+		{"25件の3ページ目は20件飛ばす", 25, 5, 3, 3, true, 20},
+		{"総ページ数を超えたら一覧を引かない", 25, 0, 4, 3, false, 0},
+		{"0件の2ページ目も一覧を引かない", 0, 0, 2, 1, false, 0},
+		{"とても大きなページ番号でもあふれない", 25, 0, 2147483647, 3, false, 0},
 	}
 
-	methods := []struct {
-		name        string
-		call        func(s *BoardService, page int32) (domain.PostPage, error)
-		wantTopicID string
-	}{
-		{
-			name: "ListPostsByTopic",
-			call: func(s *BoardService, page int32) (domain.PostPage, error) {
-				return s.ListPostsByTopic(context.Background(), "study-method", domain.SortPopular, "", page)
-			},
-			wantTopicID: "topic-id",
-		},
-		{
-			name: "ListPosts",
-			call: func(s *BoardService, page int32) (domain.PostPage, error) {
-				return s.ListPosts(context.Background(), domain.SortPopular, "", page)
-			},
-			wantTopicID: "",
-		},
-	}
-
-	for _, m := range methods {
+	for _, m := range pagingMethods {
 		for _, tt := range tests {
 			t.Run(m.name+"/"+tt.name, func(t *testing.T) {
 				posts := make([]domain.PostSummary, tt.rows)
 				for i := range posts {
 					posts[i].Id = strconv.Itoa(i)
 				}
-				repo := &fakePagingRepository{posts: posts}
+				repo := &fakePagingRepository{posts: posts, count: tt.count}
 
 				got, err := m.call(NewBoardService(repo), tt.page)
 				if err != nil {
 					t.Fatalf("%s が失敗した: %v", m.name, err)
 				}
 
-				if len(got.Items) != tt.wantItems {
-					t.Errorf("件数 = %d, want %d", len(got.Items), tt.wantItems)
+				if got.TotalPages != tt.wantTotalPages {
+					t.Errorf("TotalPages = %d, want %d", got.TotalPages, tt.wantTotalPages)
 				}
-				if got.HasNext != tt.wantHasNext {
-					t.Errorf("HasNext = %v, want %v", got.HasNext, tt.wantHasNext)
+				if repo.countTopicID != m.wantTopicID {
+					t.Errorf("件数を数えたトピック = %q, want %q", repo.countTopicID, m.wantTopicID)
+				}
+				if repo.listCalled != tt.wantListCalled {
+					t.Fatalf("一覧を引いたか = %v, want %v", repo.listCalled, tt.wantListCalled)
+				}
+				if !tt.wantListCalled {
+					if len(got.Items) != 0 {
+						t.Errorf("件数 = %d, want 0（範囲外のページ）", len(got.Items))
+					}
+					return
+				}
+
+				if len(got.Items) != tt.rows {
+					t.Errorf("件数 = %d, want %d", len(got.Items), tt.rows)
 				}
 				if repo.offset != tt.wantOffset {
 					t.Errorf("OFFSET = %d, want %d", repo.offset, tt.wantOffset)
 				}
-				if repo.limit != PageSize+1 {
-					t.Errorf("LIMIT = %d, want %d（1件多く取る）", repo.limit, PageSize+1)
-				}
-				if n := len(got.Items); n > 0 && got.Items[n-1].Id != strconv.Itoa(n-1) {
-					t.Errorf("最後の要素の Id = %q, want %q", got.Items[n-1].Id, strconv.Itoa(n-1))
+				if repo.limit != PageSize {
+					t.Errorf("LIMIT = %d, want %d（先読みしない）", repo.limit, PageSize)
 				}
 				if repo.topicID != m.wantTopicID {
 					t.Errorf("topicID = %q, want %q", repo.topicID, m.wantTopicID)
@@ -110,12 +140,30 @@ func TestListPostsPaging(t *testing.T) {
 	}
 }
 
+func TestListPostsPropagatesCountError(t *testing.T) {
+	countErr := errors.New("数えられない")
+
+	for _, m := range pagingMethods {
+		t.Run(m.name, func(t *testing.T) {
+			repo := &fakePagingRepository{countErr: countErr}
+
+			_, err := m.call(NewBoardService(repo), 1)
+			if !errors.Is(err, countErr) {
+				t.Errorf("err = %v, want %v", err, countErr)
+			}
+			if repo.listCalled {
+				t.Error("件数を数えられなかったのに、一覧を引いた")
+			}
+		})
+	}
+}
+
 func TestListPostsByTopicFillsTopic(t *testing.T) {
 	posts := make([]domain.PostSummary, 3)
 	for i := range posts {
 		posts[i].Id = strconv.Itoa(i)
 	}
-	repo := &fakePagingRepository{posts: posts}
+	repo := &fakePagingRepository{posts: posts, count: 3}
 
 	svc := NewBoardService(repo)
 	got, err := svc.ListPostsByTopic(context.Background(), "study-method", domain.SortPopular, "", 1)
