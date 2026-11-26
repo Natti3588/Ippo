@@ -10,6 +10,8 @@ import (
 type BoardRepository interface {
 	ListTopics(ctx context.Context) ([]domain.Topic, error)
 	ListPosts(ctx context.Context, sort domain.SortOrder, viewerID string, limit, offset int32) ([]domain.PostSummary, error)
+	CountPosts(ctx context.Context) (int64, error)
+	CountPostsByTopic(ctx context.Context, topicID string) (int64, error)
 	GetTopic(ctx context.Context, slug string) (domain.Topic, error)
 	GetPost(ctx context.Context, postID, viewerID string) (domain.Post, error)
 	ListPostsByTopic(ctx context.Context, topicID string, sort domain.SortOrder, viewerID string, limit, offset int32) ([]domain.PostSummary, error)
@@ -40,6 +42,14 @@ func NewBoardService(repo BoardRepository) *BoardService {
 	return &BoardService{repo: repo}
 }
 
+func totalPages(count int64) int32 {
+	pages := (count + int64(PageSize) - 1) / int64(PageSize)
+	if pages < 1 {
+		return 1
+	}
+	return int32(pages)
+}
+
 // ListTopics はトピック一覧を返す。
 func (s *BoardService) ListTopics(ctx context.Context) ([]domain.Topic, error) {
 	return s.repo.ListTopics(ctx)
@@ -52,7 +62,18 @@ func (s *BoardService) ListPostsByTopic(ctx context.Context, slug string, sort d
 		return domain.PostPage{}, err
 	}
 
-	rows, err := s.repo.ListPostsByTopic(ctx, topic.Id, sort, viewerID, PageSize+1, (page-1)*PageSize)
+	count, err := s.repo.CountPostsByTopic(ctx, topic.Id)
+	if err != nil {
+		return domain.PostPage{}, err
+	}
+
+	total := totalPages(count)
+
+	if page > total {
+		return domain.PostPage{TotalPages: total}, nil
+	}
+
+	rows, err := s.repo.ListPostsByTopic(ctx, topic.Id, sort, viewerID, PageSize, (page-1)*PageSize)
 	if err != nil {
 		return domain.PostPage{}, err
 	}
@@ -60,25 +81,28 @@ func (s *BoardService) ListPostsByTopic(ctx context.Context, slug string, sort d
 		rows[i].Topic = topic
 	}
 
-	hasNext := len(rows) > int(PageSize)
-	if hasNext {
-		rows = rows[:PageSize]
-	}
-	return domain.PostPage{Items: rows, HasNext: hasNext}, nil
+	return domain.PostPage{Items: rows, TotalPages: total}, nil
 }
 
 // ListPosts は投稿一覧をトピックで絞らずに返す。
 func (s *BoardService) ListPosts(ctx context.Context, sort domain.SortOrder, viewerID string, page int32) (domain.PostPage, error) {
-	rows, err := s.repo.ListPosts(ctx, sort, viewerID, PageSize+1, (page-1)*PageSize)
+	count, err := s.repo.CountPosts(ctx)
 	if err != nil {
 		return domain.PostPage{}, err
 	}
 
-	hasNext := len(rows) > int(PageSize)
-	if hasNext {
-		rows = rows[:PageSize]
+	total := totalPages(count)
+
+	if page > total {
+		return domain.PostPage{TotalPages: total}, nil
 	}
-	return domain.PostPage{Items: rows, HasNext: hasNext}, nil
+
+	rows, err := s.repo.ListPosts(ctx, sort, viewerID, PageSize, (page-1)*PageSize)
+	if err != nil {
+		return domain.PostPage{}, err
+	}
+
+	return domain.PostPage{Items: rows, TotalPages: total}, nil
 }
 
 // GetPost は投稿を1件返す。検証する入力が無いため、そのまま委譲する。
