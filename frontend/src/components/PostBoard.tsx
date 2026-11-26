@@ -153,7 +153,7 @@ export function PostBoard({ slug }: { slug?: string }) {
           </Card>
         )}
 
-        {data && <Pagination basePath={basePath} sort={sort} page={page} hasNext={data.hasNext} />}
+        {data && <Pagination basePath={basePath} sort={sort} page={page} totalPages={data.totalPages} />}
       </div>
 
       <AlertDialog
