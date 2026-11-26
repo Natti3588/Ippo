@@ -48,7 +48,7 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 || page > 1000 {
+	if page < 1 {
 		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "listPosts")
 		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
 		return
@@ -79,7 +79,7 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, HasNext: pageData.HasNext}); err != nil {
+	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, TotalPages: pageData.TotalPages}); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
@@ -96,7 +96,7 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 || page > 1000 {
+	if page < 1 {
 		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "postsList")
 		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
 		return
@@ -123,7 +123,7 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, HasNext: pageData.HasNext}); err != nil {
+	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, TotalPages: pageData.TotalPages}); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
