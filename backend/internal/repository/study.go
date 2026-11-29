@@ -23,7 +23,7 @@ func NewStudyRepository(db *sql.DB) *StudyRepository {
 func (r *StudyRepository) CreateStudyRecord(ctx context.Context, userID string, studiedOn time.Time) error {
 	uid, err := toBinaryUUID(userID)
 	if err != nil {
-		return err
+		return fmt.Errorf("利用者IDが不正: %w", err)
 	}
 
 	if err := r.q.CreateStudyRecord(ctx, sqlcgen.CreateStudyRecordParams{UserID: uid, StudiedOn: studiedOn}); err != nil {
@@ -40,7 +40,7 @@ func (r *StudyRepository) CreateStudyRecord(ctx context.Context, userID string, 
 func (r *StudyRepository) ListStudyDates(ctx context.Context, userID string) ([]time.Time, error) {
 	uid, err := toBinaryUUID(userID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("利用者IDが不正: %w", err)
 	}
 
 	studyDates, err := r.q.ListStudyDatesByUser(ctx, uid)

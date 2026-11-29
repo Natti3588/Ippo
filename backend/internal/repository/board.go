@@ -41,7 +41,7 @@ func (r *BoardRepository) GetTopic(ctx context.Context, slug string) (domain.Top
 func (r *BoardRepository) GetPost(ctx context.Context, postID, viewerID string) (domain.Post, error) {
 	id, err := toBinaryUUID(postID)
 	if err != nil {
-		return domain.Post{}, fmt.Errorf("投稿IDが不正: %w", domain.ErrNotFound)
+		return domain.Post{}, fmt.Errorf("投稿IDが不正: %w", err)
 	}
 
 	vID, err := viewerBinaryUUID(viewerID)
@@ -101,7 +101,7 @@ func (r *BoardRepository) ListTopics(ctx context.Context) ([]domain.Topic, error
 func (r *BoardRepository) ListPostsByTopic(ctx context.Context, topicID string, sort domain.SortOrder, viewerID string, limit, offset int32) ([]domain.PostSummary, error) {
 	id, err := toBinaryUUID(topicID)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("トピックIDが不正: %w", err)
 	}
 
 	vID, err := viewerBinaryUUID(viewerID)
@@ -173,7 +173,7 @@ func (r *BoardRepository) CountPosts(ctx context.Context) (int64, error) {
 func (r *BoardRepository) CountPostsByTopic(ctx context.Context, topicID string) (int64, error) {
 	tID, err := toBinaryUUID(topicID)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("トピックIDが不正: %w", err)
 	}
 	return r.q.CountPostsByTopic(ctx, tID)
 }
@@ -182,12 +182,12 @@ func (r *BoardRepository) CountPostsByTopic(ctx context.Context, topicID string)
 func (r *BoardRepository) CreatePost(ctx context.Context, topicID, authorID, title, body string) (domain.Post, error) {
 	tID, err := toBinaryUUID(topicID)
 	if err != nil {
-		return domain.Post{}, err
+		return domain.Post{}, fmt.Errorf("トピックIDが不正: %w", err)
 	}
 
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
-		return domain.Post{}, err
+		return domain.Post{}, fmt.Errorf("投稿者IDが不正: %w", err)
 	}
 
 	id, err := uuid.NewV7()
@@ -229,12 +229,12 @@ func (r *BoardRepository) CreatePost(ctx context.Context, topicID, authorID, tit
 func (r *BoardRepository) CreateLike(ctx context.Context, postID, authorID string) error {
 	pID, err := toBinaryUUID(postID)
 	if err != nil {
-		return fmt.Errorf("投稿IDが不正: %w", domain.ErrNotFound)
+		return fmt.Errorf("投稿IDが不正: %w", err)
 	}
 
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
-		return err
+		return fmt.Errorf("利用者IDが不正: %w", err)
 	}
 
 	if err := r.q.CreateLike(ctx, sqlcgen.CreateLikeParams{PostID: pID, AuthorID: aID}); err != nil {
@@ -256,7 +256,7 @@ func (r *BoardRepository) DeleteLike(ctx context.Context, postID, authorID strin
 
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
-		return err
+		return fmt.Errorf("利用者IDが不正: %w", err)
 	}
 
 	return r.q.DeleteLike(ctx, sqlcgen.DeleteLikeParams{PostID: pID, AuthorID: aID})
@@ -268,7 +268,7 @@ func (r *BoardRepository) DeleteLike(ctx context.Context, postID, authorID strin
 func (r *BoardRepository) UpdatePost(ctx context.Context, postID, authorID, title, body string) (domain.Post, error) {
 	pID, err := toBinaryUUID(postID)
 	if err != nil {
-		return domain.Post{}, fmt.Errorf("投稿IDが不正: %w", domain.ErrNotFound)
+		return domain.Post{}, fmt.Errorf("投稿IDが不正: %w", err)
 	}
 
 	aID, err := toBinaryUUID(authorID)
@@ -309,12 +309,12 @@ func (r *BoardRepository) UpdatePost(ctx context.Context, postID, authorID, titl
 func (r *BoardRepository) DeletePost(ctx context.Context, postID, authorID string) error {
 	pID, err := toBinaryUUID(postID)
 	if err != nil {
-		return fmt.Errorf("投稿IDが不正: %w", domain.ErrNotFound)
+		return fmt.Errorf("投稿IDが不正: %w", err)
 	}
 
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
-		return err
+		return fmt.Errorf("投稿者IDが不正: %w", err)
 	}
 
 	owner, err := r.q.GetPostAuthor(ctx, pID)

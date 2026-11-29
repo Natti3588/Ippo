@@ -235,7 +235,11 @@ func viewerBinaryUUID(viewerID string) ([]byte, error) {
 	if viewerID == "" {
 		return nil, nil
 	}
-	return toBinaryUUID(viewerID)
+	id, err := toBinaryUUID(viewerID)
+	if err != nil {
+		return nil, fmt.Errorf("閲覧者IDが不正: %w", err)
+	}
+	return id, nil
 }
 
 func toDomainUser(u sqlcgen.User) (domain.User, error) {
