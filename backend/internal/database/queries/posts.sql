@@ -179,3 +179,11 @@ DELETE FROM posts WHERE id = ? AND author_id = ?;
 -- name: UpdatePost :execrows
 UPDATE posts SET title = ?, body = ?, updated_at = ?
 WHERE id = ? AND author_id = ?;
+
+-- name: CountPosts :one
+SELECT COUNT(*) FROM posts;
+
+-- name: CountPostsByTopic :one
+SELECT COUNT(*)
+FROM posts
+WHERE topic_id = sqlc.arg(topic_id);

@@ -11,6 +11,30 @@ import (
 	"time"
 )
 
+const countPosts = `-- name: CountPosts :one
+SELECT COUNT(*) FROM posts
+`
+
+func (q *Queries) CountPosts(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPosts)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPostsByTopic = `-- name: CountPostsByTopic :one
+SELECT COUNT(*)
+FROM posts
+WHERE topic_id = ?
+`
+
+func (q *Queries) CountPostsByTopic(ctx context.Context, topicID []byte) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countPostsByTopic, topicID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createPost = `-- name: CreatePost :exec
 INSERT INTO posts (id, topic_id, author_id, title, body, created_at)
 VALUES (?, ?, ?, ?, ?, ?)

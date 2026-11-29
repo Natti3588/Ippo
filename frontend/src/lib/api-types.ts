@@ -294,8 +294,11 @@ export interface components {
         PostPage: {
             /** @description このページの投稿。 最大10件 */
             items: components["schemas"]["PostSummary"][];
-            /** @description 次のページがあるかどうか。 総ページ数と総件数は返さない */
-            hasNext: boolean;
+            /**
+             * Format: int32
+             * @description 投稿一覧の総ページ数。 1ページ10件で数え、投稿が0件でも1
+             */
+            totalPages: number;
         };
         /** @description 一覧に並べる投稿。 本文は先頭200文字までしか含まない */
         PostSummary: {
@@ -412,7 +415,7 @@ export interface components {
     };
     responses: never;
     parameters: {
-        /** @description ページ番号（1始まり・1ページ10件） */
+        /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
         "ListPostsQuery.page": number;
         /** @description 投稿一覧の並び順 */
         "ListPostsQuery.sort": components["schemas"]["SortOrder"];
@@ -722,7 +725,7 @@ export interface operations {
             query?: {
                 /** @description 投稿一覧の並び順 */
                 sort?: components["parameters"]["ListPostsQuery.sort"];
-                /** @description ページ番号（1始まり・1ページ10件） */
+                /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
                 page?: components["parameters"]["ListPostsQuery.page"];
             };
             header?: never;
@@ -1046,7 +1049,7 @@ export interface operations {
             query?: {
                 /** @description 投稿一覧の並び順 */
                 sort?: components["parameters"]["ListPostsQuery.sort"];
-                /** @description ページ番号（1始まり・1ページ10件） */
+                /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
                 page?: components["parameters"]["ListPostsQuery.page"];
             };
             header?: never;

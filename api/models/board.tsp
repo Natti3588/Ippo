@@ -86,8 +86,9 @@ model PostPage {
   @doc("このページの投稿。 最大10件")
   items: PostSummary[];
 
-  @doc("次のページがあるかどうか。 総ページ数と総件数は返さない")
-  hasNext: boolean;
+  @doc("投稿一覧の総ページ数。 1ページ10件で数え、投稿が0件でも1")
+  @minValue(1)
+  totalPages: int32;
 }
 
 @doc("投稿の作成リクエスト")
@@ -117,9 +118,8 @@ model ListPostsQuery {
   @query
   sort?: SortOrder = SortOrder.popular;
 
-  @doc("ページ番号（1始まり・1ページ10件）")
+  @doc("ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる")
   @minValue(1)
-  @maxValue(1000)
   @query
   page?: int32 = 1;
 }

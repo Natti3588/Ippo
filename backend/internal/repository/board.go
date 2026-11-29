@@ -164,6 +164,20 @@ func (r *BoardRepository) ListPosts(ctx context.Context, sort domain.SortOrder, 
 	}
 }
 
+// CountPosts は投稿の件数を返す
+func (r *BoardRepository) CountPosts(ctx context.Context) (int64, error) {
+	return r.q.CountPosts(ctx)
+}
+
+// CountPostsByTopic は指定のトピックの投稿の件数を返す
+func (r *BoardRepository) CountPostsByTopic(ctx context.Context, topicID string) (int64, error) {
+	tID, err := toBinaryUUID(topicID)
+	if err != nil {
+		return 0, err
+	}
+	return r.q.CountPostsByTopic(ctx, tID)
+}
+
 // CreatePost は投稿を作成し、作成した投稿を返す。
 func (r *BoardRepository) CreatePost(ctx context.Context, topicID, authorID, title, body string) (domain.Post, error) {
 	tID, err := toBinaryUUID(topicID)
