@@ -77,7 +77,7 @@ func (r *AuthRepository) FindUserByEmail(ctx context.Context, email string) (dom
 func (r *AuthRepository) UpdateDisplayName(ctx context.Context, userID, displayName string) error {
 	id, err := toBinaryUUID(userID)
 	if err != nil {
-		return err
+		return fmt.Errorf("利用者IDが不正: %w", err)
 	}
 	return r.q.UpdateUserDisplayName(ctx, sqlcgen.UpdateUserDisplayNameParams{
 		DisplayName: displayName,
@@ -90,7 +90,7 @@ func (r *AuthRepository) UpdateDisplayName(ctx context.Context, userID, displayN
 func (r *AuthRepository) CreateSession(ctx context.Context, hashedID, userID string, expiresAt time.Time) error {
 	id, err := toBinaryUUID(userID)
 	if err != nil {
-		return err
+		return fmt.Errorf("利用者IDが不正: %w", err)
 	}
 	return r.q.CreateSession(ctx, sqlcgen.CreateSessionParams{
 		ID:        hashedID,
