@@ -20,7 +20,8 @@ env:
 
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success'
+    # PR の CI が成功しても本番には出さない。出すのは main への push のときだけ
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
