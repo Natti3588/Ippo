@@ -3,6 +3,9 @@ name: ci
 on:
   push:
     branches: [main]
+  # main に入れる前に、PR で失敗に気づけるようにする
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
