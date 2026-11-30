@@ -56,3 +56,60 @@ func (q *Queries) ListStudyDatesByUser(ctx context.Context, userID []byte) ([]ti
 	}
 	return items, nil
 }
+
+const listWeeklyRanking = `-- name: ListWeeklyRanking :many
+SELECT
+  u.id,
+  u.display_name,
+  COUNT(*) AS weekly_days,
+  (
+    SELECT COUNT(*) FROM study_records ar
+    WHERE ar.user_id = u.id
+  ) AS total_days
+FROM study_records sr
+JOIN users u ON u.id = sr.user_id
+WHERE sr.studied_on >= ?
+AND sr.studied_on <= ?
+GROUP BY u.id, u.display_name
+ORDER BY weekly_days DESC, MAX(sr.created_at) ASC, u.id ASC
+`
+
+type ListWeeklyRankingParams struct {
+	WeekStart time.Time
+	WeekEnd   time.Time
+}
+
+type ListWeeklyRankingRow struct {
+	ID          []byte
+	DisplayName string
+	WeeklyDays  int64
+	TotalDays   int64
+}
+
+func (q *Queries) ListWeeklyRanking(ctx context.Context, arg ListWeeklyRankingParams) ([]ListWeeklyRankingRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWeeklyRanking, arg.WeekStart, arg.WeekEnd)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWeeklyRankingRow
+	for rows.Next() {
+		var i ListWeeklyRankingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.WeeklyDays,
+			&i.TotalDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
