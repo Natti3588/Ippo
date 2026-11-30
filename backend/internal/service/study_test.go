@@ -151,6 +151,61 @@ func (r *fakeStudyRepository) ListStudyDates(_ context.Context, _ string) ([]tim
 	return r.dates, nil
 }
 
+func TestSummary(t *testing.T) {
+	date := func(y int, m time.Month, d int) time.Time {
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+
+	// 日本時間では 2026-11-11 の 0:30。本番の time.Now() と同じく UTC で渡す
+	now := time.Date(2026, 11, 10, 15, 30, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+
+	tests := []struct {
+		name          string
+		studyDays     []time.Time
+		currentStreak int32
+		totalDays     int32
+	}{
+		{
+			name:          "学習記録がない",
+			studyDays:     nil,
+			currentStreak: 0,
+			totalDays:     0,
+		},
+		{
+			name:          "途切れても累計は減らない",
+			studyDays:     []time.Time{date(2026, 11, 8), date(2026, 11, 5), date(2026, 11, 1)},
+			currentStreak: 0,
+			totalDays:     3,
+		},
+		{
+			name:          "今日まで続く",
+			studyDays:     []time.Time{date(2026, 11, 11), date(2026, 11, 10)},
+			currentStreak: 2,
+			totalDays:     2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeStudyRepository{dates: tt.studyDays}
+			svc := NewStudyService(repo, clock)
+
+			summary, err := svc.Summary(context.Background(), "user-id")
+			if err != nil {
+				t.Fatalf("Summary が失敗した: %v", err)
+			}
+
+			if summary.CurrentStreak != tt.currentStreak {
+				t.Errorf("CurrentStreak = %d, want %d", summary.CurrentStreak, tt.currentStreak)
+			}
+			if summary.TotalDays != tt.totalDays {
+				t.Errorf("TotalDays = %d, want %d", summary.TotalDays, tt.totalDays)
+			}
+		})
+	}
+}
+
 func TestRecord(t *testing.T) {
 	date := func(y int, m time.Month, d int) time.Time {
 		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
