@@ -814,6 +814,7 @@ components:
         - studiedToday
         - currentStreak
         - longestStreak
+        - totalDays
       properties:
         studiedToday:
           type: boolean
@@ -826,6 +827,11 @@ components:
           type: integer
           format: int32
           description: 最長連続学習日数
+        totalDays:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 累計学習日数。 0 に戻ることはない
       description: 学習の記録の状態
     Topic:
       type: object

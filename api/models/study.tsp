@@ -12,4 +12,8 @@ model StudySummary {
 
   @doc("最長連続学習日数")
   longestStreak: int32;
+
+  @doc("累計学習日数。 0 に戻ることはない")
+  @minValue(0)
+  totalDays: int32;
 }
