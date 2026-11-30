@@ -175,6 +175,9 @@ type StudySummary struct {
 
 	// StudiedToday 今日の学習記録があるかどうか
 	StudiedToday bool `json:"studiedToday"`
+
+	// TotalDays 累計学習日数。 0 に戻ることはない
+	TotalDays int32 `json:"totalDays"`
 }
 
 // Topic 投稿を分類するカテゴリ
