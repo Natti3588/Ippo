@@ -121,5 +121,6 @@ func toAPIStudySummary(s domain.StudySummary) api.StudySummary {
 		StudiedToday:  s.StudiedToday,
 		CurrentStreak: s.CurrentStreak,
 		LongestStreak: s.LongestStreak,
+		TotalDays:     s.TotalDays,
 	}
 }
