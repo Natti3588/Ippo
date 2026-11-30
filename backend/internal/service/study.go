@@ -92,5 +92,6 @@ func (s *StudyService) summaryOn(ctx context.Context, userID string, today time.
 		StudiedToday:  len(dates) > 0 && dates[0].Equal(today),
 		CurrentStreak: current,
 		LongestStreak: longest,
+		TotalDays:     int32(len(dates)),
 	}, nil
 }
