@@ -10,6 +10,7 @@ import (
 	"github.com/Natti3588/Ippo/backend/internal/database/sqlcgen"
 	"github.com/Natti3588/Ippo/backend/internal/domain"
 	"github.com/go-sql-driver/mysql"
+	"github.com/google/uuid"
 )
 
 type StudyRepository struct {
@@ -49,4 +50,28 @@ func (r *StudyRepository) ListStudyDates(ctx context.Context, userID string) ([]
 	}
 
 	return studyDates, nil
+}
+
+func (r *StudyRepository) ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error) {
+	rows, err := r.q.ListWeeklyRanking(ctx, sqlcgen.ListWeeklyRankingParams{WeekStart: weekStart, WeekEnd: weekEnd})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]domain.RankingEntry, 0, len(rows))
+	for _, row := range rows {
+		uid, err := uuid.FromBytes(row.ID)
+		if err != nil {
+			return nil, fmt.Errorf("利用者IDの変換に失敗 %w", err)
+		}
+
+		out = append(out, domain.RankingEntry{
+			UserID:      uid.String(),
+			DisplayName: row.DisplayName,
+			WeeklyDays:  int32(row.WeeklyDays),
+			TotalDays:   int32(row.TotalDays),
+		})
+	}
+
+	return out, nil
 }
