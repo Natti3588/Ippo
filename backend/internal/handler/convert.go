@@ -124,3 +124,21 @@ func toAPIStudySummary(s domain.StudySummary) api.StudySummary {
 		TotalDays:     s.TotalDays,
 	}
 }
+
+func toAPIRanking(r domain.WeeklyRanking, viewerID string) api.WeeklyRanking {
+	entries := make([]api.RankingEntry, 0, len(r.Entries))
+	for _, e := range r.Entries {
+		entries = append(entries, api.RankingEntry{
+			Rank:        e.Rank,
+			DisplayName: e.DisplayName,
+			WeeklyDays:  e.WeeklyDays,
+			TotalDays:   e.TotalDays,
+			IsMe:        viewerID != "" && e.UserID == viewerID,
+		})
+	}
+	return api.WeeklyRanking{
+		WeekStart: openapi_types.Date{Time: r.WeekStart},
+		WeekEnd:   openapi_types.Date{Time: r.WeekEnd},
+		Entries:   entries,
+	}
+}
