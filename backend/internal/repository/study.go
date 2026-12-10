@@ -62,7 +62,7 @@ func (r *StudyRepository) ListWeeklyRanking(ctx context.Context, weekStart, week
 	for _, row := range rows {
 		uid, err := uuid.FromBytes(row.ID)
 		if err != nil {
-			return nil, fmt.Errorf("利用者IDの変換に失敗 %w", err)
+			return nil, fmt.Errorf("利用者IDの変換に失敗: %w", err)
 		}
 
 		out = append(out, domain.RankingEntry{
