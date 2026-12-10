@@ -57,8 +57,16 @@ export function StudyCard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) {
               <Text color="secondary">連続学習日数</Text>
               <Text size="3xl" weight="bold">{`${summary.currentStreak} 日`}</Text>
             </div>
-            <Text color="secondary">{`最長 ${summary.longestStreak} 日`}</Text>
-            <Text color="secondary">{`累計 ${summary.totalDays} 日`}</Text>
+            <dl className="flex flex-col gap-1">
+              <div className="flex justify-between gap-3">
+                <dt className="text-secondary">最長連続学習日数</dt>
+                <dd className="tabular-nums">{`${summary.longestStreak} 日`}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-secondary">累計学習日数</dt>
+                <dd className="tabular-nums">{`${summary.totalDays} 日`}</dd>
+              </div>
+            </dl>
             {summary.studiedToday ? (
               <Button label="今日の学習記録は付けました" isDisabled />
             ) : (
