@@ -54,6 +54,7 @@ export function StudyCard({ headingLevel = 2 }: { headingLevel?: 1 | 2 }) {
               <Text size="3xl" weight="bold">{`${summary.currentStreak} 日`}</Text>
             </div>
             <Text color="secondary">{`最長 ${summary.longestStreak} 日`}</Text>
+            <Text color="secondary">{`累計 ${summary.totalDays} 日`}</Text>
             {summary.studiedToday ? (
               <Button label="今日の学習記録は付けました" isDisabled />
             ) : (
