@@ -113,8 +113,8 @@ resource "aws_lambda_function_event_invoke_config" "power" {
 
 resource "aws_scheduler_schedule" "power" {
   for_each = {
-    start = "cron(30 15 * * ? *)"
-    stop  = "cron(0 21 * * ? *)"
+    start = "cron(45 10 * * ? *)"
+    stop  = "cron(0 15 * * ? *)"
   }
 
   name                         = "ippo-power-${each.key}"
