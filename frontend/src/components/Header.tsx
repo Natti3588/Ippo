@@ -40,11 +40,9 @@ export function Header() {
             <Link href={BOARD_HREF} className="text-secondary hover:text-primary">
               掲示板
             </Link>
-            {user && (
-              <Link href="/study" className="text-secondary hover:text-primary">
-                学習の記録
-              </Link>
-            )}
+            <Link href="/study" className="hidden text-secondary hover:text-primary md:inline">
+              学習の記録
+            </Link>
           </nav>
         </div>
 

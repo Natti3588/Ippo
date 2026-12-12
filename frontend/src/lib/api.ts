@@ -36,6 +36,8 @@ export type Post = Schemas["Post"];
 export type CurrentUser = Schemas["CurrentUser"];
 export type UploadTicket = Schemas["UploadTicket"];
 export type StudySummary = Schemas["StudySummary"];
+export type WeeklyRanking = Schemas["WeeklyRanking"];
+export type RankingEntry = Schemas["RankingEntry"];
 // 並び順はスキーマに名前がないので、一覧の API のクエリから取り出す
 export type SortOrder = NonNullable<
   NonNullable<paths["/topics/{slug}/posts"]["get"]["parameters"]["query"]>["sort"]
@@ -118,6 +120,8 @@ export const api = {
 
   // 今日の分がもう付いていても成功し、同じ値が返る
   recordStudy: () => request<StudySummary>("/me/study/today", { method: "PUT" }),
+
+  ranking: () => request<WeeklyRanking>("/ranking"),
 
   // --- 画像 ---
 

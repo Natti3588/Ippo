@@ -9,3 +9,19 @@ SELECT
 FROM study_records
 WHERE user_id = ?
 ORDER BY studied_on DESC;
+
+-- name: ListWeeklyRanking :many
+SELECT
+  u.id,
+  u.display_name,
+  COUNT(*) AS weekly_days,
+  (
+    SELECT COUNT(*) FROM study_records ar
+    WHERE ar.user_id = u.id
+  ) AS total_days
+FROM study_records sr
+JOIN users u ON u.id = sr.user_id
+WHERE sr.studied_on >= sqlc.arg(week_start)
+AND sr.studied_on <= sqlc.arg(week_end)
+GROUP BY u.id, u.display_name
+ORDER BY weekly_days DESC, MAX(sr.created_at) ASC, u.id ASC;

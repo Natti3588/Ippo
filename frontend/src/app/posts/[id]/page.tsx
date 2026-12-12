@@ -15,7 +15,7 @@ import { BOARD_HREF } from "@/lib/topics";
 import { showToast } from "@/lib/toast";
 import { Markdown } from "@/components/Markdown";
 import { PageColumns } from "@/components/PageColumns";
-import { StudyCard } from "@/components/StudyCard";
+import { StudyAside } from "@/components/StudyAside";
 
 // 来た一覧へ戻す。分からないとき（URL を直接開いたなど）は投稿のトピックへ
 function backLink(from: string, topic: Post["topic"]) {
@@ -66,7 +66,7 @@ export default function PostDetailPage() {
         ? "投稿が見つかりません"
         : error.detail;
     return (
-      <PageColumns aside={<StudyCard />}>
+      <PageColumns aside={<StudyAside />}>
         <Card padding={5}>
           <p role="alert" className="text-error">
             {message}
@@ -84,7 +84,7 @@ export default function PostDetailPage() {
   const back = backLink(from, post.topic);
 
   return (
-    <PageColumns aside={<StudyCard />}>
+    <PageColumns aside={<StudyAside />}>
       <div className="flex flex-col gap-4">
         <Link href={back.href} className="text-secondary hover:text-primary">
           ‹ {back.label} にもどる

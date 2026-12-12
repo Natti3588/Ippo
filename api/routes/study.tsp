@@ -18,3 +18,11 @@ namespace Study {
     | UnauthorizedProblem
     | InternalServerErrorProblem;
 }
+
+@route("/ranking")
+namespace Ranking {
+  @doc("今週のランキングを取得する。 ログインしていれば、自分の行が分かる")
+  @get
+  @useAuth(NoAuth | SessionAuth)
+  op get(): WeeklyRanking | InternalServerErrorProblem;
+}

@@ -173,6 +173,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 今週のランキングを取得する。 ログインしていれば、自分の行が分かる */
+        get: operations["Ranking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics": {
         parameters: {
             query?: never;
@@ -344,6 +361,28 @@ export interface components {
             /** @description 何が起きたかの説明 */
             detail: string;
         };
+        /** @description ランキングの1行 */
+        RankingEntry: {
+            /**
+             * Format: int32
+             * @description 順位。 週間学習日数が同じなら同じ順位で、次の順位は同じ人数分だけ飛ぶ
+             */
+            rank: number;
+            /** @description 表示名 */
+            displayName: string;
+            /**
+             * Format: int32
+             * @description 週間学習日数。 今週（月曜から日曜）に学習した日数
+             */
+            weeklyDays: number;
+            /**
+             * Format: int32
+             * @description 累計学習日数
+             */
+            totalDays: number;
+            /** @description 見ている本人の行かどうか。 未ログインなら false */
+            isMe: boolean;
+        };
         /** @description サインアップリクエスト */
         SignUpRequest: {
             /**
@@ -378,6 +417,11 @@ export interface components {
              * @description 最長連続学習日数
              */
             longestStreak: number;
+            /**
+             * Format: int32
+             * @description 累計学習日数。 0 に戻ることはない
+             */
+            totalDays: number;
         };
         /** @description 投稿を分類するカテゴリ */
         Topic: {
@@ -409,6 +453,21 @@ export interface components {
             };
             /** @description 送ったあとに本文へ書く画像のパス。 例: /uploads/<id>.jpg */
             path: string;
+        };
+        /** @description 今週のランキング */
+        WeeklyRanking: {
+            /**
+             * Format: date
+             * @description 今週の月曜（日本時間）
+             */
+            weekStart: string;
+            /**
+             * Format: date
+             * @description 今週の日曜（日本時間）
+             */
+            weekEnd: string;
+            /** @description 今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空 */
+            entries: components["schemas"]["RankingEntry"][];
         };
         /** Format: uuid */
         uuid: string;
@@ -1002,6 +1061,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Ranking_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyRanking"];
                 };
             };
             /** @description サーバーで問題が起きた */

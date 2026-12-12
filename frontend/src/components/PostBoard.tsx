@@ -14,7 +14,7 @@ import { PostItem } from "@/components/PostItem";
 import { Pagination } from "@/components/Pagination";
 import { LoginRequiredDialog } from "@/components/LoginRequiredDialog";
 import { PageColumns } from "@/components/PageColumns";
-import { StudyCard } from "@/components/StudyCard";
+import { StudyAside } from "@/components/StudyAside";
 
 const SORTS: SortOrder[] = ["popular", "newest", "oldest"];
 
@@ -114,7 +114,7 @@ export function PostBoard({ slug }: { slug?: string }) {
   }
 
   return (
-    <PageColumns aside={<StudyCard />}>
+    <PageColumns aside={<StudyAside />}>
       {heading && <h1 className="sr-only">{heading}</h1>}
 
       <div className="flex flex-col gap-4">

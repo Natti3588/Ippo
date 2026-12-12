@@ -149,6 +149,24 @@ type ProblemDetails struct {
 	Type string `json:"type"`
 }
 
+// RankingEntry ランキングの1行
+type RankingEntry struct {
+	// DisplayName 表示名
+	DisplayName string `json:"displayName"`
+
+	// IsMe 見ている本人の行かどうか。 未ログインなら false
+	IsMe bool `json:"isMe"`
+
+	// Rank 順位。 週間学習日数が同じなら同じ順位で、次の順位は同じ人数分だけ飛ぶ
+	Rank int32 `json:"rank"`
+
+	// TotalDays 累計学習日数
+	TotalDays int32 `json:"totalDays"`
+
+	// WeeklyDays 週間学習日数。 今週（月曜から日曜）に学習した日数
+	WeeklyDays int32 `json:"weeklyDays"`
+}
+
 // SignUpRequest サインアップリクエスト
 type SignUpRequest struct {
 	// DisplayName サインアップに使う名前
@@ -175,6 +193,9 @@ type StudySummary struct {
 
 	// StudiedToday 今日の学習記録があるかどうか
 	StudiedToday bool `json:"studiedToday"`
+
+	// TotalDays 累計学習日数。 0 に戻ることはない
+	TotalDays int32 `json:"totalDays"`
 }
 
 // Topic 投稿を分類するカテゴリ
@@ -208,6 +229,18 @@ type UploadTicket struct {
 
 	// Url 画像を送る先。 S3 の URL
 	Url string `json:"url"`
+}
+
+// WeeklyRanking 今週のランキング
+type WeeklyRanking struct {
+	// Entries 今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空
+	Entries []RankingEntry `json:"entries"`
+
+	// WeekEnd 今週の日曜（日本時間）
+	WeekEnd openapi_types.Date `json:"weekEnd"`
+
+	// WeekStart 今週の月曜（日本時間）
+	WeekStart openapi_types.Date `json:"weekStart"`
 }
 
 // Uuid defines model for uuid.
@@ -293,6 +326,9 @@ type ServerInterface interface {
 
 	// (PUT /posts/{postId}/like)
 	PostsLike(w http.ResponseWriter, r *http.Request, postId Uuid)
+
+	// (GET /ranking)
+	RankingGet(w http.ResponseWriter, r *http.Request)
 
 	// (GET /topics)
 	TopicsList(w http.ResponseWriter, r *http.Request)
@@ -590,6 +626,20 @@ func (siw *ServerInterfaceWrapper) PostsLike(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// RankingGet operation middleware
+func (siw *ServerInterfaceWrapper) RankingGet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RankingGet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TopicsList operation middleware
 func (siw *ServerInterfaceWrapper) TopicsList(w http.ResponseWriter, r *http.Request) {
 
@@ -832,6 +882,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsUpdate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/posts/{postId}/like", wrapper.PostsUnlike)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}/like", wrapper.PostsLike)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ranking", wrapper.RankingGet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/topics", wrapper.TopicsList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/topics/{slug}/posts", wrapper.TopicsListPosts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/topics/{slug}/posts", wrapper.TopicsCreatePost)

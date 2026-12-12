@@ -7,7 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { api } from "@/lib/api";
 import { BOARD_HREF } from "@/lib/topics";
 import { PageColumns } from "@/components/PageColumns";
-import { StudyCard } from "@/components/StudyCard";
+import { StudyAside } from "@/components/StudyAside";
 
 // STEP 2 の文は、新規登録の画面の欄（メールアドレス・表示名・パスワード）に合わせてある
 const STEPS = [
@@ -50,7 +50,7 @@ export default function HomePage() {
   const { data: topics } = useSWR("topics", () => api.topics());
 
   return (
-    <PageColumns aside={<StudyCard />}>
+    <PageColumns aside={<StudyAside />}>
       <div className="flex flex-col gap-6">
         <Card padding={6}>
           <section className="flex flex-col gap-4">

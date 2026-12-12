@@ -429,6 +429,27 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
       security:
         - SessionAuth: []
+  /ranking:
+    get:
+      operationId: Ranking_get
+      description: 今週のランキングを取得する。 ログインしていれば、自分の行が分かる
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyRanking'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - {}
+        - SessionAuth: []
   /topics:
     get:
       operationId: Topics_list
@@ -777,6 +798,38 @@ components:
           type: string
           description: 何が起きたかの説明
       description: RFC 9457 の Problem Details
+    RankingEntry:
+      type: object
+      required:
+        - rank
+        - displayName
+        - weeklyDays
+        - totalDays
+        - isMe
+      properties:
+        rank:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 順位。 週間学習日数が同じなら同じ順位で、次の順位は同じ人数分だけ飛ぶ
+        displayName:
+          type: string
+          description: 表示名
+        weeklyDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 7
+          description: 週間学習日数。 今週（月曜から日曜）に学習した日数
+        totalDays:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 累計学習日数
+        isMe:
+          type: boolean
+          description: 見ている本人の行かどうか。 未ログインなら false
+      description: ランキングの1行
     SignUpRequest:
       type: object
       required:
@@ -814,6 +867,7 @@ components:
         - studiedToday
         - currentStreak
         - longestStreak
+        - totalDays
       properties:
         studiedToday:
           type: boolean
@@ -826,6 +880,11 @@ components:
           type: integer
           format: int32
           description: 最長連続学習日数
+        totalDays:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 累計学習日数。 0 に戻ることはない
       description: 学習の記録の状態
     Topic:
       type: object
@@ -886,6 +945,27 @@ components:
           type: string
           description: '送ったあとに本文へ書く画像のパス。 例: /uploads/<id>.jpg'
       description: 画像を1枚送るための許可証
+    WeeklyRanking:
+      type: object
+      required:
+        - weekStart
+        - weekEnd
+        - entries
+      properties:
+        weekStart:
+          type: string
+          format: date
+          description: 今週の月曜（日本時間）
+        weekEnd:
+          type: string
+          format: date
+          description: 今週の日曜（日本時間）
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RankingEntry'
+          description: 今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空
+      description: 今週のランキング
     uuid:
       type: string
       format: uuid

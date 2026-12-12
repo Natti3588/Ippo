@@ -66,3 +66,24 @@ func (h *StudyHandler) StudyRecordToday(w http.ResponseWriter, r *http.Request) 
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
+
+func (h *StudyHandler) RankingGet(w http.ResponseWriter, r *http.Request) {
+	var viewerID string
+	if user, ok := userFrom(r.Context()); ok {
+		viewerID = user.Id
+	}
+
+	ranking, err := h.svc.Ranking(r.Context())
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "ランキングの取得に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
+	apiRanking := toAPIRanking(ranking, viewerID)
+	w.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(w).Encode(apiRanking); err != nil {
+		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
+	}
+}

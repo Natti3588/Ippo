@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/Natti3588/Ippo/backend/internal/domain"
 )
 
 func TestStudyDate(t *testing.T) {
@@ -133,12 +136,127 @@ func TestStreaks(t *testing.T) {
 	}
 }
 
+func TestWeekRange(t *testing.T) {
+	date := func(y int, m time.Month, d int) time.Time {
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+
+	tests := []struct {
+		name   string
+		today  time.Time
+		monday time.Time
+		sunday time.Time
+	}{
+		{
+			name:   "月曜はその日から",
+			today:  date(2026, 11, 30), // 月曜
+			monday: date(2026, 11, 30),
+			sunday: date(2026, 12, 6),
+		},
+		{
+			name:   "日曜は前の月曜から",
+			today:  date(2026, 11, 29), // 日曜
+			monday: date(2026, 11, 23),
+			sunday: date(2026, 11, 29),
+		},
+		{
+			name:   "週の途中",
+			today:  date(2026, 11, 25), // 水曜
+			monday: date(2026, 11, 23),
+			sunday: date(2026, 11, 29),
+		},
+		{
+			name:   "年をまたぐ",
+			today:  date(2026, 12, 31), // 木曜
+			monday: date(2026, 12, 28),
+			sunday: date(2027, 1, 3),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start, end := weekRange(tt.today)
+			if !start.Equal(tt.monday) || !end.Equal(tt.sunday) {
+				t.Errorf("weekRange(%v) = %v, %v, want %v, %v", tt.today, start, end, tt.monday, tt.sunday)
+			}
+		})
+	}
+}
+
+func TestAssignRanks(t *testing.T) {
+	tests := []struct {
+		name       string
+		weeklyDays []int32
+		ranks      []int32
+	}{
+		{
+			name:       "誰もいない",
+			weeklyDays: nil,
+			ranks:      nil,
+		},
+		{
+			name:       "1 人だけ",
+			weeklyDays: []int32{3},
+			ranks:      []int32{1},
+		},
+		{
+			name:       "同じ日数がいない",
+			weeklyDays: []int32{5, 4, 2},
+			ranks:      []int32{1, 2, 3},
+		},
+		{
+			name:       "先頭の 2 人が同じ",
+			weeklyDays: []int32{5, 5, 4, 3, 2},
+			ranks:      []int32{1, 1, 3, 4, 5},
+		},
+		{
+			name:       "3 人が同じなら次は 4 位",
+			weeklyDays: []int32{7, 7, 7, 6},
+			ranks:      []int32{1, 1, 1, 4},
+		},
+		{
+			name:       "途中の 2 人が同じ",
+			weeklyDays: []int32{3, 2, 2, 1},
+			ranks:      []int32{1, 2, 2, 4},
+		},
+		{
+			name:       "全員が同じ",
+			weeklyDays: []int32{2, 2, 2},
+			ranks:      []int32{1, 1, 1},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// リポジトリが返すのと同じく、週間学習日数の多い順に並んだ行を作る
+			entries := make([]domain.RankingEntry, 0, len(tt.weeklyDays))
+			for _, d := range tt.weeklyDays {
+				entries = append(entries, domain.RankingEntry{WeeklyDays: d})
+			}
+
+			assignRanks(entries)
+
+			ranks := make([]int32, 0, len(entries))
+			for _, e := range entries {
+				ranks = append(ranks, e.Rank)
+			}
+			if !slices.Equal(ranks, tt.ranks) {
+				t.Errorf("週間学習日数 %v の順位 = %v, want %v", tt.weeklyDays, ranks, tt.ranks)
+			}
+		})
+	}
+}
+
 type fakeStudyRepository struct {
 	StudyRepository
-	savedOn time.Time
-	saveErr error
-	dates   []time.Time
-	listed  bool
+	savedOn    time.Time
+	saveErr    error
+	dates      []time.Time
+	listed     bool
+	weekStart  time.Time
+	weekEnd    time.Time
+	entries    []domain.RankingEntry
+	rankingErr error
 }
 
 func (r *fakeStudyRepository) CreateStudyRecord(_ context.Context, _ string, studiedOn time.Time) error {
@@ -149,6 +267,67 @@ func (r *fakeStudyRepository) CreateStudyRecord(_ context.Context, _ string, stu
 func (r *fakeStudyRepository) ListStudyDates(_ context.Context, _ string) ([]time.Time, error) {
 	r.listed = true
 	return r.dates, nil
+}
+
+func (r *fakeStudyRepository) ListWeeklyRanking(_ context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error) {
+	r.weekStart = weekStart
+	r.weekEnd = weekEnd
+	return r.entries, r.rankingErr
+}
+
+func TestSummary(t *testing.T) {
+	date := func(y int, m time.Month, d int) time.Time {
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+
+	// 日本時間では 2026-11-11 の 0:30。本番の time.Now() と同じく UTC で渡す
+	now := time.Date(2026, 11, 10, 15, 30, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+
+	tests := []struct {
+		name          string
+		studyDays     []time.Time
+		currentStreak int32
+		totalDays     int32
+	}{
+		{
+			name:          "学習記録がない",
+			studyDays:     nil,
+			currentStreak: 0,
+			totalDays:     0,
+		},
+		{
+			name:          "途切れても累計は減らない",
+			studyDays:     []time.Time{date(2026, 11, 8), date(2026, 11, 5), date(2026, 11, 1)},
+			currentStreak: 0,
+			totalDays:     3,
+		},
+		{
+			name:          "今日まで続く",
+			studyDays:     []time.Time{date(2026, 11, 11), date(2026, 11, 10)},
+			currentStreak: 2,
+			totalDays:     2,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeStudyRepository{dates: tt.studyDays}
+			svc := NewStudyService(repo, clock)
+
+			summary, err := svc.Summary(context.Background(), "user-id")
+			if err != nil {
+				t.Fatalf("Summary が失敗した: %v", err)
+			}
+
+			if summary.CurrentStreak != tt.currentStreak {
+				t.Errorf("CurrentStreak = %d, want %d", summary.CurrentStreak, tt.currentStreak)
+			}
+			if summary.TotalDays != tt.totalDays {
+				t.Errorf("TotalDays = %d, want %d", summary.TotalDays, tt.totalDays)
+			}
+		})
+	}
 }
 
 func TestRecord(t *testing.T) {
@@ -207,6 +386,94 @@ func TestRecord(t *testing.T) {
 		// 保存できなかったのに、記録済みのような値を作らない
 		if repo.listed {
 			t.Error("保存に失敗したのに ListStudyDates を呼んでいる")
+		}
+	})
+}
+
+func TestRanking(t *testing.T) {
+	date := func(y int, m time.Month, d int) time.Time {
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+
+	// now は本番の time.Now() と同じく UTC で渡す。日本時間は UTC より 9 時間進んでいる
+	weekTests := []struct {
+		name   string
+		now    time.Time
+		monday time.Time
+		sunday time.Time
+	}{
+		{
+			name:   "日本時間の月曜 0:30 は新しい週",
+			now:    time.Date(2026, 11, 29, 15, 30, 0, 0, time.UTC),
+			monday: date(2026, 11, 30),
+			sunday: date(2026, 12, 6),
+		},
+		{
+			name:   "日本時間の日曜 23:59 は前の週",
+			now:    time.Date(2026, 11, 29, 14, 59, 0, 0, time.UTC),
+			monday: date(2026, 11, 23),
+			sunday: date(2026, 11, 29),
+		},
+	}
+
+	for _, tt := range weekTests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeStudyRepository{}
+			svc := NewStudyService(repo, func() time.Time { return tt.now })
+
+			ranking, err := svc.Ranking(context.Background())
+			if err != nil {
+				t.Fatalf("Ranking が失敗した: %v", err)
+			}
+
+			if !repo.weekStart.Equal(tt.monday) || !repo.weekEnd.Equal(tt.sunday) {
+				t.Errorf("リポジトリに渡した週 = %v, %v, want %v, %v", repo.weekStart, repo.weekEnd, tt.monday, tt.sunday)
+			}
+			if !ranking.WeekStart.Equal(tt.monday) || !ranking.WeekEnd.Equal(tt.sunday) {
+				t.Errorf("返した週 = %v, %v, want %v, %v", ranking.WeekStart, ranking.WeekEnd, tt.monday, tt.sunday)
+			}
+		})
+	}
+
+	// 日本時間では 2026-11-30（月）の 0:30
+	now := time.Date(2026, 11, 29, 15, 30, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+
+	t.Run("順位を付けて返す", func(t *testing.T) {
+		repo := &fakeStudyRepository{
+			entries: []domain.RankingEntry{
+				{WeeklyDays: 5},
+				{WeeklyDays: 5},
+				{WeeklyDays: 4},
+			},
+		}
+		svc := NewStudyService(repo, clock)
+
+		ranking, err := svc.Ranking(context.Background())
+		if err != nil {
+			t.Fatalf("Ranking が失敗した: %v", err)
+		}
+
+		ranks := make([]int32, 0, len(ranking.Entries))
+		for _, e := range ranking.Entries {
+			ranks = append(ranks, e.Rank)
+		}
+		want := []int32{1, 1, 3}
+		if !slices.Equal(ranks, want) {
+			t.Errorf("順位 = %v, want %v", ranks, want)
+		}
+	})
+
+	t.Run("読めなければエラーを返す", func(t *testing.T) {
+		rankingErr := errors.New("読み込み失敗")
+		repo := &fakeStudyRepository{rankingErr: rankingErr}
+		svc := NewStudyService(repo, clock)
+
+		_, err := svc.Ranking(context.Background())
+
+		// 包んで返してもよいが、元のエラーは辿れるようにする
+		if !errors.Is(err, rankingErr) {
+			t.Fatalf("err = %v, want %v", err, rankingErr)
 		}
 	})
 }

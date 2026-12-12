@@ -53,9 +53,35 @@ func streaks(dates []time.Time, today time.Time) (current, longest int32) {
 	return current, longest
 }
 
+// weekRange は今日を含む週の月曜と日曜を返す
+func weekRange(today time.Time) (start, end time.Time) {
+	// 引数 today から年・月・日を取り出す
+	y, m, d := today.Date()
+	base := time.Date(y, m, d, 0, 0, 0, 0, today.Location())
+
+	// 月曜を 0 とした経過日数に変換する
+	offset := (int(base.Weekday()) + 6) % 7
+
+	start = base.AddDate(0, 0, -offset) // 月曜 00:00
+	end = start.AddDate(0, 0, 6)        // 日曜 00:00
+	return
+}
+
+// assignRanks は週間学習日数の多い順に並んだ entries に順位を入れる
+func assignRanks(entries []domain.RankingEntry) {
+	for i := range entries {
+		if i > 0 && entries[i].WeeklyDays == entries[i-1].WeeklyDays {
+			entries[i].Rank = entries[i-1].Rank
+		} else {
+			entries[i].Rank = int32(i + 1)
+		}
+	}
+}
+
 type StudyRepository interface {
 	CreateStudyRecord(ctx context.Context, userID string, studiedOn time.Time) error
 	ListStudyDates(ctx context.Context, userID string) ([]time.Time, error)
+	ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error)
 }
 
 type StudyService struct {
@@ -92,5 +118,21 @@ func (s *StudyService) summaryOn(ctx context.Context, userID string, today time.
 		StudiedToday:  len(dates) > 0 && dates[0].Equal(today),
 		CurrentStreak: current,
 		LongestStreak: longest,
+		TotalDays:     int32(len(dates)),
+	}, nil
+}
+
+// Ranking は今週の学習者を週間学習日数の多い順に並べ、順位を付けて返す。
+func (s *StudyService) Ranking(ctx context.Context) (domain.WeeklyRanking, error) {
+	weekStart, weekEnd := weekRange(studyDate(s.now()))
+	entries, err := s.repo.ListWeeklyRanking(ctx, weekStart, weekEnd)
+	if err != nil {
+		return domain.WeeklyRanking{}, err
+	}
+	assignRanks(entries)
+	return domain.WeeklyRanking{
+		WeekStart: weekStart,
+		WeekEnd:   weekEnd,
+		Entries:   entries,
 	}, nil
 }
