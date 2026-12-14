@@ -1,9 +1,9 @@
 resource "aws_lb" "alb" {
   name                       = "ippo-alb"
-  internal                   = false
+  internal                   = true
   load_balancer_type         = "application"
   security_groups            = [aws_security_group.alb.id]
-  subnets                    = aws_subnet.public[*].id
+  subnets                    = aws_subnet.app[*].id
   drop_invalid_header_fields = true
   enable_deletion_protection = false
 
@@ -69,6 +69,7 @@ resource "aws_lb_listener_rule" "api" {
   }
 }
 
+# CloudFront のオリジン名を ALB の証明書に合わせる。返すのは内部 ALB のプライベート IP。
 resource "aws_route53_record" "origin" {
   zone_id = data.aws_route53_zone.main.zone_id
   name    = "origin.${var.domain_name}"

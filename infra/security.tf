@@ -1,6 +1,9 @@
-# CloudFront がオリジンへ出ていくときの IP 範囲。。
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
+# VPC オリジンを作ると AWS がこの VPC に作成する。管理は AWS に任せる。
+data "aws_security_group" "cloudfront_vpc_origin" {
+  name   = "CloudFront-VPCOrigins-Service-SG"
+  vpc_id = aws_vpc.main.id
+
+  depends_on = [aws_cloudfront_vpc_origin.alb]
 }
 
 resource "aws_security_group" "alb" {
@@ -11,13 +14,13 @@ resource "aws_security_group" "alb" {
   tags = { Name = "ippo-alb-sg" }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
-  security_group_id = aws_security_group.alb.id
-  description       = "From CloudFront"
-  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
-  ip_protocol       = "tcp"
-  from_port         = 443
-  to_port           = 443
+resource "aws_vpc_security_group_ingress_rule" "alb_from_vpc_origin" {
+  security_group_id            = aws_security_group.alb.id
+  description                  = "HTTPS from CloudFront VPC origins"
+  referenced_security_group_id = data.aws_security_group.cloudfront_vpc_origin.id
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb_all" {
