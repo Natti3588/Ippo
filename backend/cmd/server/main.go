@@ -88,8 +88,7 @@ func main() {
 			logger.Error("AWSの接続設定の読み込みに失敗しました", "error", err)
 			os.Exit(1)
 		}
-		s3Signer := storage.NewS3Signer(cfg, bucket)
-		uploadSvc = service.NewUploadService(s3Signer)
+		uploadSvc = service.NewUploadService(storage.NewS3Store(cfg, bucket))
 	}
 
 	// Cookie の Secure は既定で有効にする。

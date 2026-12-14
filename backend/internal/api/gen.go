@@ -219,16 +219,10 @@ type UpdateProfileRequest struct {
 	DisplayName string `json:"displayName"`
 }
 
-// UploadTicket 画像を1枚送るための許可証
-type UploadTicket struct {
-	// Fields 送るときにフォームへ一緒に入れる値。 署名と条件が入っている
-	Fields map[string]string `json:"fields"`
-
-	// Path 送ったあとに本文へ書く画像のパス。 例: /uploads/<id>.jpg
+// UploadedImage 保存した掲示板の画像
+type UploadedImage struct {
+	// Path 投稿本文に挿入する画像のパス。例: /uploads/9d94ddc0-02b5-43f1-96fc-80d3bd01c11c.jpg
 	Path string `json:"path"`
-
-	// Url 画像を送る先。 S3 の URL
-	Url string `json:"url"`
 }
 
 // WeeklyRanking 今週のランキング
@@ -338,7 +332,7 @@ type ServerInterface interface {
 
 	// (POST /topics/{slug}/posts)
 	TopicsCreatePost(w http.ResponseWriter, r *http.Request, slug string)
-	// UploadsCreate アップロードの許可証を発行する
+	// UploadsCreate 掲示板の画像を1枚保存する
 	// (POST /uploads)
 	UploadsCreate(w http.ResponseWriter, r *http.Request)
 }

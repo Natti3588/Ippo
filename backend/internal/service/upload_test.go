@@ -1,78 +1,90 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"regexp"
 	"testing"
 
 	"github.com/Natti3588/Ippo/backend/internal/domain"
+	"github.com/Natti3588/Ippo/backend/internal/postimage"
 )
 
-type fakeSigner struct {
-	gotKey string
-	err    error // 入っていれば、署名に失敗したことにする
+type fakeImageStore struct {
+	key  string
+	data []byte
+	err  error
 }
 
-func (s *fakeSigner) PresignPost(ctx context.Context, key string) (string, map[string]string, error) {
-	s.gotKey = key
-	if s.err != nil {
-		return "", nil, s.err
+func (s *fakeImageStore) PutJPEG(ctx context.Context, key string, data []byte) error {
+	s.key, s.data = key, data
+	return s.err
+}
+
+func uploadPNG(t *testing.T) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
 	}
-	return "https://example.test/", map[string]string{"policy": "p"}, nil
+	return b.Bytes()
 }
 
-func TestCreateTicketKey(t *testing.T) {
-	signer := &fakeSigner{}
-	svc := NewUploadService(signer)
-
-	_, err := svc.CreateTicket(context.Background())
+func TestUploadStoresJPEGAndReturnsPath(t *testing.T) {
+	store := &fakeImageStore{}
+	svc := NewUploadService(store)
+	path, err := svc.Upload(t.Context(), uploadPNG(t), "image/png")
 	if err != nil {
-		t.Fatalf("CreateTicket が失敗しました: %v", err)
+		t.Fatal(err)
 	}
-
-	jpegRegex := regexp.MustCompile(`^uploads/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$`)
-	if ok := jpegRegex.MatchString(signer.gotKey); !ok {
-		t.Errorf("key = %q, 形が違う", signer.gotKey)
+	if !regexp.MustCompile(`^uploads/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$`).MatchString(store.key) {
+		t.Fatalf("unexpected key: %q", store.key)
 	}
-}
-
-func TestCreateTicketFillsTicket(t *testing.T) {
-	signer := &fakeSigner{}
-	svc := NewUploadService(signer)
-
-	ticket, err := svc.CreateTicket(context.Background())
-	if err != nil {
-		t.Fatalf("CreateTicket が失敗しました: %v", err)
+	if path != "/"+store.key {
+		t.Errorf("path = %q, key = %q", path, store.key)
 	}
-
-	if want := "/" + signer.gotKey; ticket.Path != want {
-		t.Errorf("Path = %q, want %q", ticket.Path, want)
-	}
-	if ticket.URL != "https://example.test/" {
-		t.Errorf("URL = %q, signer が返したものと違う", ticket.URL)
-	}
-	if ticket.Fields["policy"] != "p" {
-		t.Errorf("Fields = %v, signer が返したものと違う", ticket.Fields)
+	if _, err := jpeg.Decode(bytes.NewReader(store.data)); err != nil {
+		t.Fatalf("invalid stored JPEG: %v", err)
 	}
 }
 
-func TestCreateTicketWithoutSigner(t *testing.T) {
-	svc := NewUploadService(nil)
-
-	_, err := svc.CreateTicket(context.Background())
-	if !errors.Is(err, domain.ErrUploadUnavailable) {
-		t.Errorf("err = %v, want ErrUploadUnavailable", err)
+func TestUploadFailure(t *testing.T) {
+	input := uploadPNG(t)
+	errStore := errors.New("put failed")
+	for _, tc := range []struct {
+		name  string
+		store ImageStore
+		want  error
+	}{
+		{"disabled", nil, domain.ErrUploadUnavailable},
+		{"storage error", &fakeImageStore{err: errStore}, errStore},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path, err := NewUploadService(tc.store).Upload(t.Context(), input, "image/png")
+			if !errors.Is(err, tc.want) || path != "" {
+				t.Errorf("got %q, %v; want empty path and %v", path, err, tc.want)
+			}
+		})
 	}
 }
 
-func TestCreateTicketSignerError(t *testing.T) {
-	errSign := errors.New("sign failed")
-	signer := &fakeSigner{err: errSign}
-	svc := NewUploadService(signer)
-
-	_, err := svc.CreateTicket(context.Background())
-	if !errors.Is(err, errSign) {
-		t.Errorf("err = %v, signer のエラーを取り出せない", err)
+func TestUploadSkipsStorage(t *testing.T) {
+	store := &fakeImageStore{}
+	svc := NewUploadService(store)
+	input := uploadPNG(t)
+	if _, err := svc.Upload(t.Context(), input, "image/jpeg"); !errors.Is(err, postimage.ErrUnsupportedType) {
+		t.Fatalf("mismatched type: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := svc.Upload(ctx, input, "image/png"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled upload: %v", err)
+	}
+	if store.key != "" {
+		t.Errorf("unexpected write: %q", store.key)
 	}
 }

@@ -5,31 +5,41 @@ import (
 	"fmt"
 
 	"github.com/Natti3588/Ippo/backend/internal/domain"
+	"github.com/Natti3588/Ippo/backend/internal/postimage"
 	"github.com/google/uuid"
 )
 
-type UploadSigner interface {
-	PresignPost(ctx context.Context, key string) (string, map[string]string, error)
+type ImageStore interface {
+	PutJPEG(ctx context.Context, key string, data []byte) error
 }
 
 type UploadService struct {
-	signer UploadSigner
+	store ImageStore
 }
 
-func NewUploadService(signer UploadSigner) *UploadService {
-	return &UploadService{signer: signer}
+func NewUploadService(store ImageStore) *UploadService {
+	return &UploadService{store: store}
 }
 
-func (s *UploadService) CreateTicket(ctx context.Context) (domain.UploadTicket, error) {
-	if s.signer == nil {
-		return domain.UploadTicket{}, domain.ErrUploadUnavailable
+func (s *UploadService) Upload(ctx context.Context, data []byte, contentType string) (string, error) {
+	if s.store == nil {
+		return "", domain.ErrUploadUnavailable
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+
+	jpeg, err := postimage.ToJPEG(data, contentType)
+	if err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 
 	key := "uploads/" + uuid.NewString() + ".jpg"
-	postURL, formFields, err := s.signer.PresignPost(ctx, key)
-	if err != nil {
-		return domain.UploadTicket{}, fmt.Errorf("署名付きPOSTリクエストの生成に失敗: %w", err)
+	if err := s.store.PutJPEG(ctx, key, jpeg); err != nil {
+		return "", fmt.Errorf("put image: %w", err)
 	}
-
-	return domain.UploadTicket{URL: postURL, Fields: formFields, Path: "/" + key}, nil
+	return "/" + key, nil
 }

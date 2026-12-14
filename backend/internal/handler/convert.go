@@ -108,14 +108,6 @@ func toAPICurrentUser(u domain.User) api.CurrentUser {
 	}
 }
 
-func toAPIUploadTicket(t domain.UploadTicket) api.UploadTicket {
-	return api.UploadTicket{
-		Fields: t.Fields,
-		Path:   t.Path,
-		Url:    t.URL,
-	}
-}
-
 func toAPIStudySummary(s domain.StudySummary) api.StudySummary {
 	return api.StudySummary{
 		StudiedToday:  s.StudiedToday,
