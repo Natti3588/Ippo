@@ -145,7 +145,7 @@ export interface paths {
         };
         /** @description 投稿を1件取得する。 本文は全文を返す */
         get: operations["Posts_get"];
-        /** @description 自分の投稿のタイトルと本文を書き換える。 いいねはそのまま残る */
+        /** @description 自分の投稿のタイトルと本文を書き換える。いいねはそのまま残る。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
         put: operations["Posts_update"];
         post?: never;
         /** @description 自分の投稿を削除する。 いいねも一緒に消える */
@@ -217,7 +217,7 @@ export interface paths {
         /** @description トピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目 */
         get: operations["Topics_listPosts"];
         put?: never;
-        /** @description トピックに投稿する */
+        /** @description トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
         post: operations["Topics_createPost"];
         delete?: never;
         options?: never;
@@ -235,10 +235,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * アップロードの許可証を発行する
-         * @description ユーザーが S3 へ直接アップロードするための署名付き POST の情報を返す。
-         *     ファイルはこの API を通らない。
-         *     アップロード先を使えないときは 503 を返す
+         * 掲示板の画像を1枚保存する
+         * @description JPEG または PNG の画像をリクエスト本文にそのまま入れて送信する。
+         *     入力は 10 MiB 以下、幅と高さはそれぞれ 8,192 px 以下、総画素数は 1,600 万画素以下とする。
+         *     画像を検証し、長辺が 1,600 px 以下の JPEG として保存してから、投稿本文に挿入するパスを返す。
+         *     画像処理が混み合っているときや保存先を利用できないときは 503 を返す。
          */
         post: operations["Uploads_create"];
         delete?: never;
@@ -440,18 +441,9 @@ export interface components {
             /** @description ユーザー情報変更に使われる名前 */
             displayName: string;
         };
-        /** @description 画像を1枚送るための許可証 */
-        UploadTicket: {
-            /**
-             * Format: uri
-             * @description 画像を送る先。 S3 の URL
-             */
-            url: string;
-            /** @description 送るときにフォームへ一緒に入れる値。 署名と条件が入っている */
-            fields: {
-                [key: string]: string;
-            };
-            /** @description 送ったあとに本文へ書く画像のパス。 例: /uploads/<id>.jpg */
+        /** @description 保存した掲示板の画像 */
+        UploadedImage: {
+            /** @description 投稿本文に挿入する画像のパス。例: /uploads/9d94ddc0-02b5-43f1-96fc-80d3bd01c11c.jpg */
             path: string;
         };
         /** @description 今週のランキング */
@@ -922,6 +914,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description 送信したデータが上限を超えている */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description サーバーで問題が起きた */
             500: {
                 headers: {
@@ -1237,6 +1238,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description 送信したデータが上限を超えている */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description サーバーで問題が起きた */
             500: {
                 headers: {
@@ -1255,19 +1265,51 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+            };
+        };
         responses: {
-            /** @description The request has succeeded. */
-            200: {
+            /** @description The request has succeeded and a new resource has been created as a result. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UploadTicket"];
+                    "application/json": components["schemas"]["UploadedImage"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description 認証が必要 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 送信したデータが上限を超えている */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対応していないメディア形式 */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

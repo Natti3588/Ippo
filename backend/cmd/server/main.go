@@ -88,8 +88,7 @@ func main() {
 			logger.Error("AWSの接続設定の読み込みに失敗しました", "error", err)
 			os.Exit(1)
 		}
-		s3Signer := storage.NewS3Signer(cfg, bucket)
-		uploadSvc = service.NewUploadService(s3Signer)
+		uploadSvc = service.NewUploadService(storage.NewS3Store(cfg, bucket))
 	}
 
 	// Cookie の Secure は既定で有効にする。
@@ -120,8 +119,7 @@ func main() {
 	root := handler.AccessLog(logger)(handler.Recover(logger)(router))
 	root = handler.RequestID(root)
 
-	// ボディの上限はアクセスログより内側でよい。
-	// 超過したリクエストも 400 として1行記録されるほうが追いやすい。
+	// 読み取り時に上限を超えた場合の応答は各ハンドラーで決める。
 	root = handler.LimitBody(root)
 
 	// API は利用者ごとに中身が変わるので、CloudFront にもブラウザにもキャッシュっさせない。

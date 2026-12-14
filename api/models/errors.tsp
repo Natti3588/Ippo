@@ -39,6 +39,12 @@ model ForbiddenProblem is Problem<403>;
 @doc("既に存在する")
 model ConflictProblem is Problem<409>;
 
+@doc("送信したデータが上限を超えている")
+model ContentTooLargeProblem is Problem<413>;
+
+@doc("対応していないメディア形式")
+model UnsupportedMediaTypeProblem is Problem<415>;
+
 @doc("いまは使えない")
 model ServiceUnavailableProblem is Problem<503>;
 

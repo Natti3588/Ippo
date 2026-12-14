@@ -1,44 +1,39 @@
 package storage
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/Natti3588/Ippo/backend/internal/domain"
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/retry"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
-const (
-	maxUploadBytes    = 5 << 20 // 5MB
-	uploadExpires     = 5 * time.Minute
-	uploadContentType = "image/jpeg"
-)
-
-type S3Signer struct {
-	client *s3.PresignClient
+type S3Store struct {
+	client *s3.Client
 	bucket string
 }
 
-func NewS3Signer(cfg aws.Config, bucket string) *S3Signer {
-	client := s3.NewPresignClient(s3.NewFromConfig(cfg))
-	return &S3Signer{client: client, bucket: bucket}
+func NewS3Store(cfg aws.Config, bucket string) *S3Store {
+	return &S3Store{client: s3.NewFromConfig(cfg), bucket: bucket}
 }
 
-func (s *S3Signer) PresignPost(ctx context.Context, key string) (string, map[string]string, error) {
-	req, err := s.client.PresignPostObject(ctx, &s3.PutObjectInput{
-		Bucket: aws.String(s.bucket),
-		Key:    aws.String(key),
-	}, func(o *s3.PresignPostOptions) {
-		o.Expires = uploadExpires
-		o.Conditions = []any{
-			[]any{"content-length-range", 1, maxUploadBytes},
-			map[string]string{"Content-Type": uploadContentType},
-		}
-	})
-	if err != nil {
-		return "", nil, err
-	}
+func (s *S3Store) PutJPEG(ctx context.Context, key string, data []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 
-	req.Values["Content-Type"] = uploadContentType
-	return req.URL, req.Values, nil
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket:      aws.String(s.bucket),
+		Key:         aws.String(key),
+		Body:        bytes.NewReader(data),
+		ContentType: aws.String("image/jpeg"),
+	})
+	if err != nil && (errors.Is(err, context.DeadlineExceeded) || retry.NewStandard().IsErrorRetryable(err)) {
+		return fmt.Errorf("%w: %w", domain.ErrUploadUnavailable, err)
+	}
+	return err
 }

@@ -21,16 +21,6 @@ resource "aws_s3_bucket_ownership_controls" "uploads" {
   }
 }
 
-resource "aws_s3_bucket_cors_configuration" "uploads" {
-  bucket = aws_s3_bucket.uploads.id
-
-  cors_rule {
-    allowed_methods = ["POST"]
-    allowed_origins = ["https://${var.domain_name}", "http://localhost:3000"]
-    max_age_seconds = 3000
-  }
-}
-
 data "aws_iam_policy_document" "uploads_bucket" {
   statement {
     actions   = ["s3:GetObject"]
