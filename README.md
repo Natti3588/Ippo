@@ -1,29 +1,94 @@
 # Ippo
 
-Go言語の標準ライブラリと Next.js で作成した英語学習を啓発させるための Webアプリです。
+Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学習を記録できる Web アプリです。
 
-## 開発の背景
+[掲示板](https://natti-web.com/posts) と [今週のランキング](https://natti-web.com/study) は、会員登録なしで閲覧できます。
+公開時間の目安は毎日 11:00〜15:00（日本時間）です。
+運用費を抑えるため、時間外はアプリを停止しています。
 
-母の「いつかは英語を話してみたい」という言葉をきっかけに、
-英語学習への一歩を後押しするWebアプリ「Ippo」を開発しました。
-開発では、サービスを形にするだけでなく、自分自身の技術理解を深めることも目的としました。
-バックエンドとフロントエンド間で生じる型のズレを防ぎ、
-APIファーストな開発への理解を深めるために TypeSpec を採用しました。
-バックエンドには Go を採用し、フレームワークに頼らず標準ライブラリを中心に実装することで、
-HTTPサーバーの仕組みや並行処理など、Goの基礎への理解を深めました。
-フロントエンドには Next.js を使用し、SSRを含むレンダリングの仕組みについて学びました。
-また、インフラは Terraform を用いて AWS 上に構築し、各AWSサービスの役割や、
-それらがどのように連携してWebアプリケーションを構成しているのかを、実際に構築しながら理解することを目指しました。
+## 主な機能
 
-## データベースの選定（PostgreSQL -> MySQL）
+- 会員登録・ログイン・ログアウト
+- トピックごとに投稿を閲覧
+- Markdown での投稿と画像の添付
+- 自分の投稿を編集・削除
+- ほかの人の投稿に「いいね」
+- 毎日の学習を記録し、連続学習日数や累計学習日数を確認
+- 今週の学習日数をランキングで確認
 
-当初は PostgreSQL で作り始めましたが、
-小規模なWebアプリでは MySQLのほうが学習コストが低く、手軽にパフォーマンスが出ると調べて知り、
-MySQL に切り替えました。
+## 画面イメージ
 
-ところが、MySQL では`CREATE TABLE`や`ALTER TABLE`などの DDL が文ごとに暗黙コミットされるため、
-マイグレーションが失敗すると中途半端な状態のまま止まってしまいます。
-そこで、途中で失敗する可能性のある downマイグレーションは失敗してもテーブルが変わらない順番で書いています。
+![掲示板の投稿一覧と、右側に並ぶ学習記録と今週のランキング](.github/images/board.png)
 
-これから新しく個人的にWebアプリを開発するなら、DDL もトランザクションの中で実行でき、
-失敗したらまとめて取り消せる PostgreSQLを使おうと考えています。
+ログイン後の画面です。投稿や学習記録にはサンプルデータを使っています。
+
+## 使用技術
+
+| 領域 | 使用技術 |
+| --- | --- |
+| [フロントエンド](frontend/src/app/) | Next.js 16（App Router）、React 19、TypeScript、SWR、Tailwind CSS |
+| [バックエンド](backend/cmd/server/main.go) | Go 1.27、標準ライブラリの `net/http` |
+| [API 定義](api/main.tsp) | TypeSpec、OpenAPI、oapi-codegen、openapi-typescript |
+| [データベース](backend/internal/database/) | MySQL 8.4、sqlc、golang-migrate |
+| [インフラ](infra/) | Terraform、AWS（CloudFront、ALB、ECS Fargate、ECR、RDS、S3、EventBridge Scheduler、Lambda） |
+
+## インフラ構成
+
+CloudFront は、投稿画像（`/uploads/*`）を S3 から取得し、それ以外のリクエストを VPC オリジン経由で 1 つの内部 ALB に送ります。
+内部 ALB は `/api/*` を Go API（8080 番）に、それ以外を Next.js（3000 番）に振り分けます。
+
+![CloudFront から VPC オリジン経由で内部 ALB に届くリクエストの経路と、ECS が NAT インスタンス経由で Amazon ECR からイメージを取得する経路](.github/images/infrastructure.png)
+
+内部 ALB は 2 つのアベイラビリティーゾーン（AZ）にまたがります。ECS タスクとシングル AZ の RDS の配置は一例です。
+
+[EventBridge Scheduler](infra/power.tf) が毎日 10:45 と 15:00（日本時間）に [Lambda](infra/lambda/power/handler.py) を呼び出します。Lambda は NAT インスタンスと RDS を起動・停止し、各 ECS サービスのタスク数を起動時は 1、停止時は 0 に設定します。
+
+[Terraform の定義](infra/)
+
+## ローカルでの起動方法
+
+Docker Compose、Go 1.27.3 以上、Node.js 24 を用意してください。
+以下のコマンドはリポジトリのルートから実行します。
+
+### 1. MySQL と Go API
+
+MySQL が接続を受け付けるまで待ってから、Go API を起動します。起動時にマイグレーションが実行されます。
+
+```bash
+docker compose up -d --wait db
+cd backend
+DATABASE_URL='user:password@tcp(localhost:3307)/mydb' COOKIE_INSECURE=true go run ./cmd/server
+```
+
+`COOKIE_INSECURE=true` はローカルの HTTP 接続用です。
+この手順では `UPLOAD_BUCKET` を設定しないため、AWS の認証情報なしで起動できます。画像のアップロードは使えません。
+
+### 2. フロントエンド
+
+別のターミナルで起動します。
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+[http://localhost:3000](http://localhost:3000) を開きます。
+開発時は [Next.js](frontend/next.config.ts) が `/api/*` へのリクエストを `localhost:8080` の Go API に転送します。
+
+## テスト
+
+リポジトリのルートから実行します。MySQL の起動は不要です。
+
+```bash
+cd backend
+go test ./...
+```
+
+## CI/CD
+
+`main` 向けのプルリクエストと `main` へのプッシュで [CI](.github/workflows/ci.yaml) が動きます。
+Go のテストとビルド、フロントエンドの静的解析とビルド、TypeSpec のコンパイル、Terraform の書式と構文を確認します。
+
+`main` へのプッシュで CI が通ると、[GitHub Actions](.github/workflows/cd.yaml) が Go と Next.js のコンテナイメージを ECR に登録し、ECS のサービスを更新します。
+Terraform の変更は手動で適用します。
