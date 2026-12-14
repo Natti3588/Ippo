@@ -280,7 +280,7 @@ paths:
         - SessionAuth: []
     put:
       operationId: Posts_update
-      description: 自分の投稿のタイトルと本文を書き換える。 いいねはそのまま残る
+      description: 自分の投稿のタイトルと本文を書き換える。いいねはそのまま残る。送信する JSON 全体が 256 KiB を超えると 413 を返す。
       parameters:
         - name: postId
           in: path
@@ -314,6 +314,12 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
         '404':
           description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: 送信したデータが上限を超えている
           content:
             application/problem+json:
               schema:
@@ -512,7 +518,7 @@ paths:
         - SessionAuth: []
     post:
       operationId: Topics_createPost
-      description: トピックに投稿する
+      description: トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。
       parameters:
         - name: slug
           in: path
@@ -540,6 +546,12 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
         '404':
           description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: 送信したデータが上限を超えている
           content:
             application/problem+json:
               schema:

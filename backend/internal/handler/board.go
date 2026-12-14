@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 
@@ -159,6 +160,24 @@ func (h *BoardHandler) PostsGet(w http.ResponseWriter, r *http.Request, postId a
 	}
 }
 
+func (h *BoardHandler) decodePostRequest(w http.ResponseWriter, r *http.Request, op string, dst any) bool {
+	// JSON の末尾の空白も含めて、LimitBody が制限したリクエスト全体を読み取る。
+	body, err := io.ReadAll(r.Body)
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		writeProblem(r.Context(), w, h.logger, http.StatusRequestEntityTooLarge, "投稿データの容量が上限を超えています")
+		return false
+	}
+	if err == nil {
+		err = json.Unmarshal(body, dst)
+	}
+	if err != nil {
+		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", op)
+		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+		return false
+	}
+	return true
+}
+
 func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, slug string) {
 	user, ok := userFrom(r.Context())
 	if !ok {
@@ -167,9 +186,7 @@ func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, 
 	}
 
 	var req api.TopicsCreatePostJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "createPost")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !h.decodePostRequest(w, r, "createPost", &req) {
 		return
 	}
 
@@ -271,9 +288,7 @@ func (h *BoardHandler) PostsUpdate(w http.ResponseWriter, r *http.Request, postI
 	}
 
 	var req api.PostsUpdateJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "updatePost")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !h.decodePostRequest(w, r, "updatePost", &req) {
 		return
 	}
 

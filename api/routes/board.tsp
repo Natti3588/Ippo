@@ -18,7 +18,7 @@ namespace Topics {
     | NotFoundProblem
     | InternalServerErrorProblem;
 
-  @doc("トピックに投稿する")
+  @doc("トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。")
   @route("{slug}/posts")
   @post
   @useAuth(SessionAuth)
@@ -27,6 +27,7 @@ namespace Topics {
     | BadRequestProblem
     | UnauthorizedProblem
     | NotFoundProblem
+    | ContentTooLargeProblem
     | InternalServerErrorProblem;
 }
 
@@ -49,7 +50,7 @@ namespace Posts {
     | NotFoundProblem
     | InternalServerErrorProblem;
 
-  @doc("自分の投稿のタイトルと本文を書き換える。 いいねはそのまま残る")
+  @doc("自分の投稿のタイトルと本文を書き換える。いいねはそのまま残る。送信する JSON 全体が 256 KiB を超えると 413 を返す。")
   @route("{postId}")
   @put
   @useAuth(SessionAuth)
@@ -59,6 +60,7 @@ namespace Posts {
     | UnauthorizedProblem
     | ForbiddenProblem
     | NotFoundProblem
+    | ContentTooLargeProblem
     | InternalServerErrorProblem;
 
   @doc("自分の投稿を削除する。 いいねも一緒に消える")

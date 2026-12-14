@@ -145,7 +145,7 @@ export interface paths {
         };
         /** @description 投稿を1件取得する。 本文は全文を返す */
         get: operations["Posts_get"];
-        /** @description 自分の投稿のタイトルと本文を書き換える。 いいねはそのまま残る */
+        /** @description 自分の投稿のタイトルと本文を書き換える。いいねはそのまま残る。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
         put: operations["Posts_update"];
         post?: never;
         /** @description 自分の投稿を削除する。 いいねも一緒に消える */
@@ -217,7 +217,7 @@ export interface paths {
         /** @description トピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目 */
         get: operations["Topics_listPosts"];
         put?: never;
-        /** @description トピックに投稿する */
+        /** @description トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
         post: operations["Topics_createPost"];
         delete?: never;
         options?: never;
@@ -922,6 +922,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description 送信したデータが上限を超えている */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description サーバーで問題が起きた */
             500: {
                 headers: {
@@ -1230,6 +1239,15 @@ export interface operations {
             };
             /** @description 対象が存在しない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 送信したデータが上限を超えている */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
