@@ -34,7 +34,7 @@ export type PostPage = Schemas["PostPage"];
 export type PostSummary = Schemas["PostSummary"];
 export type Post = Schemas["Post"];
 export type CurrentUser = Schemas["CurrentUser"];
-export type UploadTicket = Schemas["UploadTicket"];
+export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
 export type WeeklyRanking = Schemas["WeeklyRanking"];
 export type RankingEntry = Schemas["RankingEntry"];
@@ -125,6 +125,11 @@ export const api = {
 
   // --- 画像 ---
 
-  // 画像を 1 枚送るための許可をもらう。画像そのものは S3 へ直接送る
-  createUpload: () => request<UploadTicket>("/uploads", { method: "POST" }),
+  uploadImage: (file: File) =>
+    request<UploadedImage>("/uploads", {
+      method: "POST",
+      headers: { "Content-Type": file.type },
+      body: file,
+      signal: AbortSignal.timeout(60_000),
+    }),
 };

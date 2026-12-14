@@ -10,10 +10,13 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useFormContext } from "react-hook-form";
+import { api } from "@/lib/api";
 import { ApiError } from "@/lib/problem";
 import { Counter } from "@/components/Counter";
 import { Markdown } from "@/components/Markdown";
-import { ImageDecodeError, uploadImage } from "@/lib/upload";
+
+const IMAGE_TYPES = ["image/jpeg", "image/png"];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 type Tab = "write" | "preview";
 
@@ -116,12 +119,20 @@ export function PostEditor({
     const file = e.target.files?.[0];
     // 空に戻しておかないと、同じファイルをもう一度選んだときに change が起きない
     e.target.value = "";
-    if (!file) return;
+    if (!file || uploading) return;
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setUploadError("JPEG または PNG の画像を選んでください");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError("10 MiB 以下の画像を選んでください");
+      return;
+    }
 
     setUploadError(null);
     updateUploading(true);
     try {
-      const path = await uploadImage(file);
+      const { path } = await api.uploadImage(file);
       insertIntoBody(`![](${path})`);
     } catch (err) {
       setUploadError(uploadErrorMessage(err));
@@ -241,7 +252,7 @@ export function PostEditor({
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            aria-describedby={uploadError ? "upload-error" : undefined}
+            aria-describedby={uploadError ? "upload-hint upload-error" : "upload-hint"}
             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-strong bg-surface px-4 text-sm text-primary hover:bg-muted transition-colors disabled:opacity-60"
           >
             <svg
@@ -265,10 +276,13 @@ export function PostEditor({
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_TYPES.join(",")}
             hidden
             onChange={onPickImage}
           />
+          <span id="upload-hint" className="text-sm text-secondary">
+            JPEG・PNG（10 MiB 以下、1,600 万画素以下）
+          </span>
           <p className="text-sm text-secondary">
             {"## 見出し　- 箇条書き　**太字**　`表現`　[文字](URL)　> 引用　![説明](URL)"}
           </p>
@@ -289,8 +303,6 @@ export function PostEditor({
 }
 
 function uploadErrorMessage(err: unknown): string {
-  if (err instanceof ImageDecodeError) return "この画像は読み込めませんでした";
-  // 401 と 503 は、Go が返す説明（「ログインが必要です」「いまは画像を使えません」）をそのまま出す
   if (err instanceof ApiError) return err.detail;
   return "画像を送れませんでした。\nもう一度お試しください";
 }
