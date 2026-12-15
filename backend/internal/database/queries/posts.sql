@@ -8,6 +8,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -33,6 +34,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -58,6 +60,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -83,6 +86,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -106,6 +110,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -129,6 +134,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
@@ -154,6 +160,7 @@ SELECT
   p.body,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = sqlc.arg(viewer_id)
