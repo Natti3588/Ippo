@@ -2,6 +2,7 @@
 
 Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学習を記録できる Web アプリです。
 
+[https://natti-web.com](https://natti-web.com) で公開しています。
 [掲示板](https://natti-web.com/posts) と [今週のランキング](https://natti-web.com/study) は、会員登録なしで閲覧できます。
 公開時間の目安は毎日 11:00〜15:00（日本時間）です。
 運用費を抑えるため、時間外はアプリを停止しています。
