@@ -43,12 +43,28 @@ jobs:
 
       - id: image
         env:
-          REPOSITORY: ${{ steps.ecr.outputs.registry }}/ippo-${{ matrix.app }}
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          REPOSITORY: ippo-${{ matrix.app }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          image="$REPOSITORY:${HEAD_SHA::7}"
-          docker build -t "$image" ${{ matrix.app }}
-          docker push "$image"
+          tag="${HEAD_SHA::7}"
+          image="$REGISTRY/$REPOSITORY:$tag"
+          # ECR のタグは上書きできないため、再実行時は登録済みのイメージを使う。
+          result=$(aws ecr batch-get-image --repository-name "$REPOSITORY" \
+            --image-ids "imageTag=$tag" \
+            --query 'failures[0].failureCode || images[0].imageId.imageTag' --output text)
+          case "$result" in
+            "$tag")
+              echo "Reusing $image"
+              ;;
+            ImageNotFound)
+              docker buildx build --platform linux/amd64 --push -t "$image" ${{ matrix.app }}
+              ;;
+            *)
+              echo "::error::Failed to look up $image in ECR ($result)"
+              exit 1
+              ;;
+          esac
           echo "uri=$image" >> "$GITHUB_OUTPUT"
 
       - id: render
