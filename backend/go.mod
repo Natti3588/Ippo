@@ -1,6 +1,6 @@
 module github.com/Natti3588/Ippo/backend
 
-go 1.27.3
+go 1.27.5
 
 tool (
 	github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
