@@ -35,10 +35,13 @@ Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学
 
 ## インフラ構成
 
-CloudFront は、投稿画像（`/uploads/*`）を S3 から取得し、それ以外のリクエストを VPC オリジン経由で 1 つの内部 ALB に送ります。
+CloudFront は `/uploads/*` 以外のリクエストを VPC オリジン経由で内部 ALB に送ります。
 内部 ALB は `/api/*` を Go API（8080 番）に、それ以外を Next.js（3000 番）に振り分けます。
 
-![CloudFront から VPC オリジン経由で内部 ALB に届くリクエストの経路と、ECS が NAT インスタンス経由で Amazon ECR からイメージを取得する経路](.github/images/infrastructure.png)
+- **画像の保存**　ブラウザが `POST /api/uploads` で送った画像は、CloudFront と内部 ALB を経由して Go API に届きます。Go API は画像を検証して JPEG に変換し、NAT インスタンス経由で S3 に保存します。
+- **画像の表示**　ブラウザが `GET /uploads/*` で画像をリクエストすると、CloudFront はキャッシュにない画像を S3 から取得して配信します。
+
+![Ippo の AWS 構成図。投稿画像は内部 ALB を経由して Go API が S3 に保存し、閲覧時は CloudFront が S3 から取得して配信する。](.github/images/infrastructure.png)
 
 内部 ALB は 2 つのアベイラビリティーゾーン（AZ）にまたがります。ECS タスクとシングル AZ の RDS の配置は一例です。
 
