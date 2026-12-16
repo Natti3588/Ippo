@@ -63,7 +63,7 @@ namespace Posts {
     | ContentTooLargeProblem
     | InternalServerErrorProblem;
 
-  @doc("自分の投稿を削除する。 いいねも一緒に消える")
+  @doc("自分の投稿を削除する。いいねとコメントも一緒に消える")
   @route("{postId}")
   @delete
   @useAuth(SessionAuth)
@@ -72,6 +72,33 @@ namespace Posts {
     | UnauthorizedProblem
     | ForbiddenProblem
     | NotFoundProblem
+    | InternalServerErrorProblem;
+
+  @doc("投稿のコメントを古い順に10件ずつ取得する。投稿が存在しない場合は404を返す")
+  @route("{postId}/comments")
+  @get
+  @useAuth(NoAuth | SessionAuth)
+  op listComments(
+    @path postId: uuid,
+    @doc("ページ番号（1始まり）。総ページ数を超えると items は空になる")
+    @minValue(1)
+    @query page?: int32 = 1,
+  ):
+    | CommentPage
+    | BadRequestProblem
+    | NotFoundProblem
+    | InternalServerErrorProblem;
+
+  @doc("投稿にコメントする。送信する JSON 全体が 256 KiB を超えると 413 を返す")
+  @route("{postId}/comments")
+  @post
+  @useAuth(SessionAuth)
+  op createComment(@path postId: uuid, @body request: CreateCommentRequest):
+    | (CreatedResponse & Body<Comment>)
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | NotFoundProblem
+    | ContentTooLargeProblem
     | InternalServerErrorProblem;
 
   @doc("投稿にいいねをする")
@@ -91,5 +118,33 @@ namespace Posts {
   op unlike(@path postId: uuid):
     | NoContentResponse
     | UnauthorizedProblem
+    | InternalServerErrorProblem;
+}
+
+@route("/comments")
+namespace Comments {
+  @doc("自分が書いたコメントの本文を編集する。送信する JSON 全体が 256 KiB を超えると 413 を返す")
+  @route("{commentId}")
+  @put
+  @useAuth(SessionAuth)
+  op update(@path commentId: uuid, @body request: UpdateCommentRequest):
+    | Comment
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | ForbiddenProblem
+    | NotFoundProblem
+    | ContentTooLargeProblem
+    | InternalServerErrorProblem;
+
+  @doc("自分が書いたコメントを削除する。投稿者も他の人のコメントは削除できない")
+  @route("{commentId}")
+  @delete
+  @useAuth(SessionAuth)
+  op remove(@path commentId: uuid):
+    | NoContentResponse
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | ForbiddenProblem
+    | NotFoundProblem
     | InternalServerErrorProblem;
 }

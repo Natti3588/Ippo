@@ -102,6 +102,111 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SignUpRequest'
+  /comments/{commentId}:
+    put:
+      operationId: Comments_update
+      description: 自分が書いたコメントの本文を編集する。送信する JSON 全体が 256 KiB を超えると 413 を返す
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: 権限が無い
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: 送信したデータが上限を超えている
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCommentRequest'
+      security:
+        - SessionAuth: []
+    delete:
+      operationId: Comments_remove
+      description: 自分が書いたコメントを削除する。投稿者も他の人のコメントは削除できない
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: 権限が無い
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
   /me:
     get:
       operationId: Me_get
@@ -340,7 +445,7 @@ paths:
         - SessionAuth: []
     delete:
       operationId: Posts_remove
-      description: 自分の投稿を削除する。 いいねも一緒に消える
+      description: 自分の投稿を削除する。いいねとコメントも一緒に消える
       parameters:
         - name: postId
           in: path
@@ -374,6 +479,108 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /posts/{postId}/comments:
+    get:
+      operationId: Posts_listComments
+      description: 投稿のコメントを古い順に10件ずつ取得する。投稿が存在しない場合は404を返す
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+        - name: page
+          in: query
+          required: false
+          description: ページ番号（1始まり）。総ページ数を超えると items は空になる
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - {}
+        - SessionAuth: []
+    post:
+      operationId: Posts_createComment
+      description: 投稿にコメントする。送信する JSON 全体が 256 KiB を超えると 413 を返す
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '413':
+          description: 送信したデータが上限を超えている
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommentRequest'
       security:
         - SessionAuth: []
   /posts/{postId}/like:
@@ -660,6 +867,77 @@ components:
         default: popular
       explode: false
   schemas:
+    Comment:
+      type: object
+      required:
+        - id
+        - postId
+        - authorName
+        - body
+        - isMine
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        postId:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: コメント先の投稿ID
+        authorName:
+          type: string
+          description: コメントを書いた人の現在の表示名
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 本文。改行を含むプレーンテキスト
+        isMine:
+          type: boolean
+          description: 自分が書いたコメントかどうか。未ログインなら false
+        createdAt:
+          type: string
+          format: date-time
+          description: 作成日時（UTC）
+        updatedAt:
+          type: string
+          format: date-time
+          description: 最後に編集した日時（UTC）。未編集なら省略する
+      description: 掲示板の投稿に付いたコメント
+    CommentPage:
+      type: object
+      required:
+        - items
+        - totalCount
+        - totalPages
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+          maxItems: 10
+          description: 作成日時の昇順。同時刻ならコメントIDの昇順
+        totalCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この投稿に付いたコメントの総数
+        totalPages:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 1ページ10件で数えた総ページ数。コメントが0件でも1
+      description: 投稿に付いたコメントの1ページ分
+    CreateCommentRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 前後の空白を取り除いて保存する。空白だけの本文は受け付けない
+      description: コメントの作成リクエスト
     CreatePostRequest:
       type: object
       required:
@@ -711,6 +989,7 @@ components:
         - body
         - authorName
         - likeCount
+        - commentCount
         - likedByMe
         - isMine
         - createdAt
@@ -731,6 +1010,11 @@ components:
           type: integer
           format: int32
           description: いいねの数
+        commentCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この投稿に付いたコメントの総数
         likedByMe:
           type: boolean
           description: 自分がいいねを押したかどうか。 未ログインなら false
@@ -777,6 +1061,7 @@ components:
         - hasImage
         - authorName
         - likeCount
+        - commentCount
         - likedByMe
         - isMine
         - createdAt
@@ -803,6 +1088,11 @@ components:
           type: integer
           format: int32
           description: いいねの数
+        commentCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: この投稿に付いたコメントの総数
         likedByMe:
           type: boolean
           description: 自分がいいねを押したかどうか。 未ログインなら false
@@ -941,6 +1231,17 @@ components:
           type: string
           description: 表示名
       description: 投稿を分類するカテゴリ
+    UpdateCommentRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 前後の空白を取り除いて保存する。空白だけの本文は受け付けない
+      description: コメントの編集。本文の条件は作成時と同じ
     UpdatePostRequest:
       type: object
       required:

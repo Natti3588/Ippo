@@ -36,6 +36,46 @@ func (e SortOrder) Valid() bool {
 	}
 }
 
+// Comment 掲示板の投稿に付いたコメント
+type Comment struct {
+	// AuthorName コメントを書いた人の現在の表示名
+	AuthorName string `json:"authorName"`
+
+	// Body 本文。改行を含むプレーンテキスト
+	Body string `json:"body"`
+
+	// CreatedAt 作成日時（UTC）
+	CreatedAt time.Time `json:"createdAt"`
+	Id        Uuid      `json:"id"`
+
+	// IsMine 自分が書いたコメントかどうか。未ログインなら false
+	IsMine bool `json:"isMine"`
+
+	// PostId コメント先の投稿ID
+	PostId Uuid `json:"postId"`
+
+	// UpdatedAt 最後に編集した日時（UTC）。未編集なら省略する
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
+// CommentPage 投稿に付いたコメントの1ページ分
+type CommentPage struct {
+	// Items 作成日時の昇順。同時刻ならコメントIDの昇順
+	Items []Comment `json:"items"`
+
+	// TotalCount この投稿に付いたコメントの総数
+	TotalCount int32 `json:"totalCount"`
+
+	// TotalPages 1ページ10件で数えた総ページ数。コメントが0件でも1
+	TotalPages int32 `json:"totalPages"`
+}
+
+// CreateCommentRequest コメントの作成リクエスト
+type CreateCommentRequest struct {
+	// Body 前後の空白を取り除いて保存する。空白だけの本文は受け付けない
+	Body string `json:"body"`
+}
+
 // CreatePostRequest 投稿の作成リクエスト
 type CreatePostRequest struct {
 	Body  string `json:"body"`
@@ -67,6 +107,9 @@ type Post struct {
 
 	// Body 本文
 	Body string `json:"body"`
+
+	// CommentCount この投稿に付いたコメントの総数
+	CommentCount int32 `json:"commentCount"`
 
 	// CreatedAt 投稿日時（UTC）
 	CreatedAt time.Time `json:"createdAt"`
@@ -107,6 +150,9 @@ type PostSummary struct {
 
 	// BodyPreview 本文の先頭200文字。 truncated が true なら続きがある
 	BodyPreview string `json:"bodyPreview"`
+
+	// CommentCount この投稿に付いたコメントの総数
+	CommentCount int32 `json:"commentCount"`
 
 	// CreatedAt 投稿日時（UTC）
 	CreatedAt time.Time `json:"createdAt"`
@@ -207,6 +253,12 @@ type Topic struct {
 	Slug string `json:"slug"`
 }
 
+// UpdateCommentRequest コメントの編集。本文の条件は作成時と同じ
+type UpdateCommentRequest struct {
+	// Body 前後の空白を取り除いて保存する。空白だけの本文は受け付けない
+	Body string `json:"body"`
+}
+
 // UpdatePostRequest 投稿の編集。 決まりは作成と同じ
 type UpdatePostRequest struct {
 	Body  string `json:"body"`
@@ -255,6 +307,12 @@ type PostsListParams struct {
 	Page *ListPostsQueryPage `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// PostsListCommentsParams defines parameters for PostsListComments.
+type PostsListCommentsParams struct {
+	// Page ページ番号（1始まり）。総ページ数を超えると items は空になる
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // TopicsListPostsParams defines parameters for TopicsListPosts.
 type TopicsListPostsParams struct {
 	// Sort 投稿一覧の並び順
@@ -270,11 +328,17 @@ type AuthLoginJSONRequestBody = LoginRequest
 // AuthSignupJSONRequestBody defines body for AuthSignup for application/json ContentType.
 type AuthSignupJSONRequestBody = SignUpRequest
 
+// CommentsUpdateJSONRequestBody defines body for CommentsUpdate for application/json ContentType.
+type CommentsUpdateJSONRequestBody = UpdateCommentRequest
+
 // MeUpdateJSONRequestBody defines body for MeUpdate for application/json ContentType.
 type MeUpdateJSONRequestBody = UpdateProfileRequest
 
 // PostsUpdateJSONRequestBody defines body for PostsUpdate for application/json ContentType.
 type PostsUpdateJSONRequestBody = UpdatePostRequest
+
+// PostsCreateCommentJSONRequestBody defines body for PostsCreateComment for application/json ContentType.
+type PostsCreateCommentJSONRequestBody = CreateCommentRequest
 
 // TopicsCreatePostJSONRequestBody defines body for TopicsCreatePost for application/json ContentType.
 type TopicsCreatePostJSONRequestBody = CreatePostRequest
@@ -290,6 +354,12 @@ type ServerInterface interface {
 	// AuthSignup ユーザーを新規登録する
 	// (POST /auth/signup)
 	AuthSignup(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /comments/{commentId})
+	CommentsRemove(w http.ResponseWriter, r *http.Request, commentId Uuid)
+
+	// (PUT /comments/{commentId})
+	CommentsUpdate(w http.ResponseWriter, r *http.Request, commentId Uuid)
 	// MeGet ログイン中のユーザーを取得する
 	// (GET /me)
 	MeGet(w http.ResponseWriter, r *http.Request)
@@ -314,6 +384,12 @@ type ServerInterface interface {
 
 	// (PUT /posts/{postId})
 	PostsUpdate(w http.ResponseWriter, r *http.Request, postId Uuid)
+
+	// (GET /posts/{postId}/comments)
+	PostsListComments(w http.ResponseWriter, r *http.Request, postId Uuid, params PostsListCommentsParams)
+
+	// (POST /posts/{postId}/comments)
+	PostsCreateComment(w http.ResponseWriter, r *http.Request, postId Uuid)
 
 	// (DELETE /posts/{postId}/like)
 	PostsUnlike(w http.ResponseWriter, r *http.Request, postId Uuid)
@@ -379,6 +455,58 @@ func (siw *ServerInterfaceWrapper) AuthSignup(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AuthSignup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentsRemove operation middleware
+func (siw *ServerInterfaceWrapper) CommentsRemove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "commentId" -------------
+	var commentId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "commentId", r.PathValue("commentId"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentsRemove(w, r, commentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentsUpdate operation middleware
+func (siw *ServerInterfaceWrapper) CommentsUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "commentId" -------------
+	var commentId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "commentId", r.PathValue("commentId"), &commentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "commentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentsUpdate(w, r, commentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -559,6 +687,74 @@ func (siw *ServerInterfaceWrapper) PostsUpdate(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostsUpdate(w, r, postId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostsListComments operation middleware
+func (siw *ServerInterfaceWrapper) PostsListComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostsListCommentsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostsListComments(w, r, postId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostsCreateComment operation middleware
+func (siw *ServerInterfaceWrapper) PostsCreateComment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "postId" -------------
+	var postId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "postId", r.PathValue("postId"), &postId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "postId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostsCreateComment(w, r, postId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -866,6 +1062,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/login", wrapper.AuthLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/logout", wrapper.AuthLogout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/signup", wrapper.AuthSignup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsRemove)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.MeGet)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me", wrapper.MeUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/study", wrapper.StudyGet)
@@ -874,6 +1072,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsRemove)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{postId}/comments", wrapper.PostsListComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts/{postId}/comments", wrapper.PostsCreateComment)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/posts/{postId}/like", wrapper.PostsUnlike)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}/like", wrapper.PostsLike)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ranking", wrapper.RankingGet)
