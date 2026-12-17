@@ -20,6 +20,12 @@ type BoardRepository interface {
 	UpdatePost(ctx context.Context, postID, authorID, title, body string) (domain.Post, error)
 	CreateLike(ctx context.Context, postID, authorID string) error
 	DeleteLike(ctx context.Context, postID, authorID string) error
+	CountCommentsByPost(ctx context.Context, postID string) (int64, error)
+	ListCommentsByPost(ctx context.Context, postID string, limit, offset int32) ([]domain.Comment, error)
+	GetComment(ctx context.Context, commentID string) (domain.Comment, error)
+	CreateComment(ctx context.Context, postID, authorID, body string) (domain.Comment, error)
+	UpdateComment(ctx context.Context, commentID, authorID, body string) (domain.Comment, error)
+	DeleteComment(ctx context.Context, commentID, authorID string) error
 }
 
 // 長さは文字数で数える（DB の CHECK 制約が CHAR_LENGTH() のため）。

@@ -160,11 +160,15 @@ func (h *BoardHandler) PostsGet(w http.ResponseWriter, r *http.Request, postId a
 	}
 }
 
-func (h *BoardHandler) decodePostRequest(w http.ResponseWriter, r *http.Request, op string, dst any) bool {
+const postSizeError = "投稿データの容量が上限を超えています"
+
+// decodeBoardRequest は投稿やコメントのリクエストJSONを読み取る。
+// 読み取りに失敗した場合はエラー応答を書き込んだうえで false を返す。
+func (h *BoardHandler) decodeBoardRequest(w http.ResponseWriter, r *http.Request, op, sizeError string, dst any) bool {
 	// JSON の末尾の空白も含めて、LimitBody が制限したリクエスト全体を読み取る。
 	body, err := io.ReadAll(r.Body)
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusRequestEntityTooLarge, "投稿データの容量が上限を超えています")
+		writeProblem(r.Context(), w, h.logger, http.StatusRequestEntityTooLarge, sizeError)
 		return false
 	}
 	if err == nil {
@@ -186,7 +190,7 @@ func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, 
 	}
 
 	var req api.TopicsCreatePostJSONRequestBody
-	if !h.decodePostRequest(w, r, "createPost", &req) {
+	if !h.decodeBoardRequest(w, r, "createPost", postSizeError, &req) {
 		return
 	}
 
@@ -288,7 +292,7 @@ func (h *BoardHandler) PostsUpdate(w http.ResponseWriter, r *http.Request, postI
 	}
 
 	var req api.PostsUpdateJSONRequestBody
-	if !h.decodePostRequest(w, r, "updatePost", &req) {
+	if !h.decodeBoardRequest(w, r, "updatePost", postSizeError, &req) {
 		return
 	}
 
