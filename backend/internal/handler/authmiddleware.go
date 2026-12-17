@@ -31,14 +31,15 @@ func (m *AuthMiddleware) Attach(next http.Handler) http.Handler {
 		}
 
 		user, err := m.svc.Authenticate(r.Context(), c.Value)
-		switch {
-		case errors.Is(err, domain.ErrNotFound):
-			next.ServeHTTP(w, r)
-		case err != nil:
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			m.logger.ErrorContext(r.Context(), "セッションの照会に失敗", "error", err)
 			writeInternalServerError(r.Context(), w, m.logger)
-		default:
-			next.ServeHTTP(w, r.WithContext(withUser(r.Context(), user)))
+			return
 		}
+		next.ServeHTTP(w, r.WithContext(withUser(r.Context(), user)))
 	})
 }
