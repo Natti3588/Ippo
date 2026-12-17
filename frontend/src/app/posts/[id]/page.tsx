@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/format";
 import { safeNextPath } from "@/lib/next-path";
 import { BOARD_HREF } from "@/lib/topics";
 import { showToast } from "@/lib/toast";
+import { CommentSection } from "@/components/CommentSection";
 import { Markdown } from "@/components/Markdown";
 import { PageColumns } from "@/components/PageColumns";
 import { StudyAside } from "@/components/StudyAside";
@@ -121,6 +122,7 @@ export default function PostDetailPage() {
             )}
           </article>
         </Card>
+        <CommentSection key={post.id} post={post} />
       </div>
 
       <AlertDialog
@@ -128,7 +130,7 @@ export default function PostDetailPage() {
         // 削除の通信中は閉じない。閉じても削除は止まらず、結果が見えなくなるだけ
         onOpenChange={(isOpen) => !isOpen && !removing && setConfirming(false)}
         title="投稿を削除しますか？"
-        description={`「${post.title}」を削除します。削除すると、元に戻せません。`}
+        description={`「${post.title}」とそのコメント・いいねも削除され、元に戻せません`}
         actionLabel="削除する"
         actionVariant="destructive"
         isActionLoading={removing}
