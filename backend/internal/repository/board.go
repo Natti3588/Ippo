@@ -75,16 +75,17 @@ func (r *BoardRepository) GetPost(ctx context.Context, postID, viewerID string) 
 		updatedAt = &row.UpdatedAt.Time
 	}
 	return domain.Post{
-		Id:         parsed.String(),
-		AuthorID:   authorID.String(),
-		Title:      row.Title,
-		Body:       row.Body,
-		AuthorName: row.AuthorName,
-		LikeCount:  int32(row.LikeCount),
-		LikedByMe:  row.LikedByMe,
-		CreatedAt:  row.CreatedAt,
-		UpdatedAt:  updatedAt,
-		Topic:      domain.Topic{Id: topicID.String(), Slug: row.TopicSlug, Name: row.TopicName},
+		Id:           parsed.String(),
+		AuthorID:     authorID.String(),
+		Title:        row.Title,
+		Body:         row.Body,
+		AuthorName:   row.AuthorName,
+		LikeCount:    int32(row.LikeCount),
+		CommentCount: int32(row.CommentCount),
+		LikedByMe:    row.LikedByMe,
+		CreatedAt:    row.CreatedAt,
+		UpdatedAt:    updatedAt,
+		Topic:        domain.Topic{Id: topicID.String(), Slug: row.TopicSlug, Name: row.TopicName},
 	}, nil
 }
 

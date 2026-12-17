@@ -67,6 +67,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 自分が書いたコメントの本文を編集する。送信する JSON 全体が 256 KiB を超えると 413 を返す */
+        put: operations["Comments_update"];
+        post?: never;
+        /** @description 自分が書いたコメントを削除する。投稿者も他の人のコメントは削除できない */
+        delete: operations["Comments_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -148,8 +166,26 @@ export interface paths {
         /** @description 自分の投稿のタイトルと本文を書き換える。いいねはそのまま残る。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
         put: operations["Posts_update"];
         post?: never;
-        /** @description 自分の投稿を削除する。 いいねも一緒に消える */
+        /** @description 自分の投稿を削除する。いいねとコメントも一緒に消える */
         delete: operations["Posts_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{postId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 投稿のコメントを古い順に10件ずつ取得する。投稿が存在しない場合は404を返す */
+        get: operations["Posts_listComments"];
+        put?: never;
+        /** @description 投稿にコメントする。送信する JSON 全体が 256 KiB を超えると 413 を返す */
+        post: operations["Posts_createComment"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -252,6 +288,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 掲示板の投稿に付いたコメント */
+        Comment: {
+            id: components["schemas"]["uuid"];
+            /** @description コメント先の投稿ID */
+            postId: components["schemas"]["uuid"];
+            /** @description コメントを書いた人の現在の表示名 */
+            authorName: string;
+            /** @description 本文。改行を含むプレーンテキスト */
+            body: string;
+            /** @description 自分が書いたコメントかどうか。未ログインなら false */
+            isMine: boolean;
+            /**
+             * Format: date-time
+             * @description 作成日時（UTC）
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description 最後に編集した日時（UTC）。未編集なら省略する
+             */
+            updatedAt?: string;
+        };
+        /** @description 投稿に付いたコメントの1ページ分 */
+        CommentPage: {
+            /** @description 作成日時の昇順。同時刻ならコメントIDの昇順 */
+            items: components["schemas"]["Comment"][];
+            /**
+             * Format: int32
+             * @description この投稿に付いたコメントの総数
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description 1ページ10件で数えた総ページ数。コメントが0件でも1
+             */
+            totalPages: number;
+        };
+        /** @description コメントの作成リクエスト */
+        CreateCommentRequest: {
+            /** @description 前後の空白を取り除いて保存する。空白だけの本文は受け付けない */
+            body: string;
+        };
         /** @description 投稿の作成リクエスト */
         CreatePostRequest: {
             title: string;
@@ -291,6 +369,11 @@ export interface components {
              * @description いいねの数
              */
             likeCount: number;
+            /**
+             * Format: int32
+             * @description この投稿に付いたコメントの総数
+             */
+            commentCount: number;
             /** @description 自分がいいねを押したかどうか。 未ログインなら false */
             likedByMe: boolean;
             /** @description 自分の投稿かどうか。 true のときだけ編集と削除ができる。 未ログインなら false */
@@ -336,6 +419,11 @@ export interface components {
              * @description いいねの数
              */
             likeCount: number;
+            /**
+             * Format: int32
+             * @description この投稿に付いたコメントの総数
+             */
+            commentCount: number;
             /** @description 自分がいいねを押したかどうか。 未ログインなら false */
             likedByMe: boolean;
             /** @description 自分の投稿かどうか。 true のときだけ編集と削除ができる。 未ログインなら false */
@@ -430,6 +518,11 @@ export interface components {
             slug: string;
             /** @description 表示名 */
             name: string;
+        };
+        /** @description コメントの編集。本文の条件は作成時と同じ */
+        UpdateCommentRequest: {
+            /** @description 前後の空白を取り除いて保存する。空白だけの本文は受け付けない */
+            body: string;
         };
         /** @description 投稿の編集。 決まりは作成と同じ */
         UpdatePostRequest: {
@@ -588,6 +681,151 @@ export interface operations {
             };
             /** @description 既に存在する */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Comments_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 権限が無い */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 送信したデータが上限を超えている */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Comments_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 権限が無い */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -972,6 +1210,129 @@ export interface operations {
             };
             /** @description 対象が存在しない */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Posts_listComments: {
+        parameters: {
+            query?: {
+                /** @description ページ番号（1始まり）。総ページ数を超えると items は空になる */
+                page?: number;
+            };
+            header?: never;
+            path: {
+                postId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Posts_createComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded and a new resource has been created as a result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 送信したデータが上限を超えている */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

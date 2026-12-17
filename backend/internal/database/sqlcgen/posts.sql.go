@@ -97,6 +97,7 @@ SELECT
   p.body,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -120,18 +121,19 @@ type GetPostByIdParams struct {
 }
 
 type GetPostByIdRow struct {
-	ID         []byte
-	AuthorID   []byte
-	Title      string
-	Body       string
-	AuthorName string
-	LikeCount  int64
-	LikedByMe  bool
-	CreatedAt  time.Time
-	UpdatedAt  sql.NullTime
-	TopicID    []byte
-	TopicSlug  string
-	TopicName  string
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	Body         string
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
+	UpdatedAt    sql.NullTime
+	TopicID      []byte
+	TopicSlug    string
+	TopicName    string
 }
 
 func (q *Queries) GetPostById(ctx context.Context, arg GetPostByIdParams) (GetPostByIdRow, error) {
@@ -144,6 +146,7 @@ func (q *Queries) GetPostById(ctx context.Context, arg GetPostByIdParams) (GetPo
 		&i.Body,
 		&i.AuthorName,
 		&i.LikeCount,
+		&i.CommentCount,
 		&i.LikedByMe,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -164,6 +167,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -187,18 +191,19 @@ type ListPostsByNewestParams struct {
 }
 
 type ListPostsByNewestRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
-	TopicSlug   string
-	TopicName   string
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
+	TopicSlug    string
+	TopicName    string
 }
 
 func (q *Queries) ListPostsByNewest(ctx context.Context, arg ListPostsByNewestParams) ([]ListPostsByNewestRow, error) {
@@ -219,6 +224,7 @@ func (q *Queries) ListPostsByNewest(ctx context.Context, arg ListPostsByNewestPa
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 			&i.TopicSlug,
@@ -247,6 +253,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -270,18 +277,19 @@ type ListPostsByOldestParams struct {
 }
 
 type ListPostsByOldestRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
-	TopicSlug   string
-	TopicName   string
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
+	TopicSlug    string
+	TopicName    string
 }
 
 func (q *Queries) ListPostsByOldest(ctx context.Context, arg ListPostsByOldestParams) ([]ListPostsByOldestRow, error) {
@@ -302,6 +310,7 @@ func (q *Queries) ListPostsByOldest(ctx context.Context, arg ListPostsByOldestPa
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 			&i.TopicSlug,
@@ -330,6 +339,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -353,18 +363,19 @@ type ListPostsByPopularParams struct {
 }
 
 type ListPostsByPopularRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
-	TopicSlug   string
-	TopicName   string
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
+	TopicSlug    string
+	TopicName    string
 }
 
 func (q *Queries) ListPostsByPopular(ctx context.Context, arg ListPostsByPopularParams) ([]ListPostsByPopularRow, error) {
@@ -385,6 +396,7 @@ func (q *Queries) ListPostsByPopular(ctx context.Context, arg ListPostsByPopular
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 			&i.TopicSlug,
@@ -413,6 +425,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -435,16 +448,17 @@ type ListPostsByTopicNewestParams struct {
 }
 
 type ListPostsByTopicNewestRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
 }
 
 func (q *Queries) ListPostsByTopicNewest(ctx context.Context, arg ListPostsByTopicNewestParams) ([]ListPostsByTopicNewestRow, error) {
@@ -470,6 +484,7 @@ func (q *Queries) ListPostsByTopicNewest(ctx context.Context, arg ListPostsByTop
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 		); err != nil {
@@ -496,6 +511,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -518,16 +534,17 @@ type ListPostsByTopicOldestParams struct {
 }
 
 type ListPostsByTopicOldestRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
 }
 
 func (q *Queries) ListPostsByTopicOldest(ctx context.Context, arg ListPostsByTopicOldestParams) ([]ListPostsByTopicOldestRow, error) {
@@ -553,6 +570,7 @@ func (q *Queries) ListPostsByTopicOldest(ctx context.Context, arg ListPostsByTop
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 		); err != nil {
@@ -579,6 +597,7 @@ SELECT
   (p.body REGEXP '!\\[[^\\]]*\\]\\([^)]+\\)') = 1 AS has_image,
   u.display_name AS author_name,
   COUNT(l.post_id) AS like_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comment_count,
   EXISTS (
     SELECT 1 FROM likes ml
     WHERE ml.post_id = p.id AND ml.author_id = ?
@@ -601,16 +620,17 @@ type ListPostsByTopicPopularParams struct {
 }
 
 type ListPostsByTopicPopularRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	BodyPreview string
-	BodyLength  int32
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	BodyPreview  string
+	BodyLength   int32
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
 }
 
 func (q *Queries) ListPostsByTopicPopular(ctx context.Context, arg ListPostsByTopicPopularParams) ([]ListPostsByTopicPopularRow, error) {
@@ -636,6 +656,7 @@ func (q *Queries) ListPostsByTopicPopular(ctx context.Context, arg ListPostsByTo
 			&i.HasImage,
 			&i.AuthorName,
 			&i.LikeCount,
+			&i.CommentCount,
 			&i.LikedByMe,
 			&i.CreatedAt,
 		); err != nil {

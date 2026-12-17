@@ -161,7 +161,7 @@ export function PostBoard({ slug }: { slug?: string }) {
         // 削除の通信中は閉じない。閉じても削除は止まらず、結果が見えなくなるだけ
         onOpenChange={(isOpen) => !isOpen && !removing && setConfirming(null)}
         title="投稿を削除しますか？"
-        description={`「${confirming?.title ?? ""}」を削除します。削除すると、元に戻せません。`}
+        description={`「${confirming?.title ?? ""}」とそのコメント・いいねも削除され、元に戻せません`}
         actionLabel="削除する"
         actionVariant="destructive"
         isActionLoading={removing}

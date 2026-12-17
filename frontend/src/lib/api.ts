@@ -33,6 +33,8 @@ export type Topic = Schemas["Topic"];
 export type PostPage = Schemas["PostPage"];
 export type PostSummary = Schemas["PostSummary"];
 export type Post = Schemas["Post"];
+export type Comment = Schemas["Comment"];
+export type CommentPage = Schemas["CommentPage"];
 export type CurrentUser = Schemas["CurrentUser"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
@@ -113,6 +115,24 @@ export const api = {
 
   unlike: (postId: string) =>
     request<void>(`/posts/${encodeURIComponent(postId)}/like`, { method: "DELETE" }),
+
+  comments: (postId: string, page = 1) =>
+    request<CommentPage>(`/posts/${encodeURIComponent(postId)}/comments?page=${page}`),
+
+  createComment: (postId: string, body: string) =>
+    request<Comment>(`/posts/${encodeURIComponent(postId)}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    }),
+
+  updateComment: (commentId: string, body: string) =>
+    request<Comment>(`/comments/${encodeURIComponent(commentId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ body }),
+    }),
+
+  deleteComment: (commentId: string) =>
+    request<void>(`/comments/${encodeURIComponent(commentId)}`, { method: "DELETE" }),
 
   // --- 学習記録 ---
 

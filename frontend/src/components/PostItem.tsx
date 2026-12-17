@@ -66,6 +66,17 @@ export function PostItem({
         <span className="wrap-anywhere">{post.authorName}</span>
         <span>{formatDate(post.createdAt)}</span>
 
+        <Link
+          href={`${detailHref}#comments`}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 tabular-nums hover:border-strong hover:text-primary"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-5a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z" />
+          </svg>
+          コメント {post.commentCount}件
+        </Link>
+
         <button
           type="button"
           onClick={onToggleLike}
