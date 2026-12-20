@@ -9,6 +9,15 @@ import (
 	"time"
 )
 
+type Comment struct {
+	ID        []byte
+	PostID    []byte
+	AuthorID  []byte
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt sql.NullTime
+}
+
 type Like struct {
 	PostID    []byte
 	AuthorID  []byte

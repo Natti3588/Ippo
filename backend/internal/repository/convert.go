@@ -45,18 +45,19 @@ func toBinaryUUID(s string) ([]byte, error) {
 
 // summaryRow は一覧クエリ3種の行から、変換に必要な値だけを取り出した中間表現。
 type summaryRow struct {
-	ID          []byte
-	AuthorID    []byte
-	Title       string
-	TopicSlug   string
-	TopicName   string
-	BodyPreview string
-	BodyLength  int64
-	HasImage    bool
-	AuthorName  string
-	LikeCount   int64
-	LikedByMe   bool
-	CreatedAt   time.Time
+	ID           []byte
+	AuthorID     []byte
+	Title        string
+	TopicSlug    string
+	TopicName    string
+	BodyPreview  string
+	BodyLength   int64
+	HasImage     bool
+	AuthorName   string
+	LikeCount    int64
+	CommentCount int64
+	LikedByMe    bool
+	CreatedAt    time.Time
 }
 
 // toDomainPostSummary は一覧の1行を要約に変換する。
@@ -70,17 +71,18 @@ func toDomainPostSummary(r summaryRow) (domain.PostSummary, error) {
 		return domain.PostSummary{}, fmt.Errorf("投稿者IDの変換に失敗: %w", err)
 	}
 	return domain.PostSummary{
-		Id:          parsed.String(),
-		AuthorID:    author.String(),
-		Topic:       domain.Topic{Slug: r.TopicSlug, Name: r.TopicName},
-		Title:       r.Title,
-		BodyPreview: r.BodyPreview,
-		Truncated:   r.BodyLength > int64(utf8.RuneCountInString(r.BodyPreview)),
-		HasImage:    r.HasImage,
-		AuthorName:  r.AuthorName,
-		LikeCount:   int32(r.LikeCount),
-		LikedByMe:   r.LikedByMe,
-		CreatedAt:   r.CreatedAt,
+		Id:           parsed.String(),
+		AuthorID:     author.String(),
+		Topic:        domain.Topic{Slug: r.TopicSlug, Name: r.TopicName},
+		Title:        r.Title,
+		BodyPreview:  r.BodyPreview,
+		Truncated:    r.BodyLength > int64(utf8.RuneCountInString(r.BodyPreview)),
+		HasImage:     r.HasImage,
+		AuthorName:   r.AuthorName,
+		LikeCount:    int32(r.LikeCount),
+		CommentCount: int32(r.CommentCount),
+		LikedByMe:    r.LikedByMe,
+		CreatedAt:    r.CreatedAt,
 	}, nil
 }
 
@@ -88,18 +90,19 @@ func postsFromAllPopular(rows []sqlcgen.ListPostsByPopularRow) ([]domain.PostSum
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			TopicSlug:   r.TopicSlug,
-			TopicName:   r.TopicName,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			TopicSlug:    r.TopicSlug,
+			TopicName:    r.TopicName,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -113,18 +116,19 @@ func postsFromAllNewest(rows []sqlcgen.ListPostsByNewestRow) ([]domain.PostSumma
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			TopicSlug:   r.TopicSlug,
-			TopicName:   r.TopicName,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			TopicSlug:    r.TopicSlug,
+			TopicName:    r.TopicName,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -138,18 +142,19 @@ func postsFromAllOldest(rows []sqlcgen.ListPostsByOldestRow) ([]domain.PostSumma
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			TopicSlug:   r.TopicSlug,
-			TopicName:   r.TopicName,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			TopicSlug:    r.TopicSlug,
+			TopicName:    r.TopicName,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -163,16 +168,17 @@ func postsFromPopular(rows []sqlcgen.ListPostsByTopicPopularRow) ([]domain.PostS
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -186,16 +192,17 @@ func postsFromNewest(rows []sqlcgen.ListPostsByTopicNewestRow) ([]domain.PostSum
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -209,16 +216,17 @@ func postsFromOldest(rows []sqlcgen.ListPostsByTopicOldestRow) ([]domain.PostSum
 	out := make([]domain.PostSummary, 0, len(rows))
 	for _, r := range rows {
 		d, err := toDomainPostSummary(summaryRow{
-			ID:          r.ID,
-			AuthorID:    r.AuthorID,
-			Title:       r.Title,
-			BodyPreview: r.BodyPreview,
-			BodyLength:  int64(r.BodyLength),
-			HasImage:    r.HasImage,
-			AuthorName:  r.AuthorName,
-			LikeCount:   r.LikeCount,
-			LikedByMe:   r.LikedByMe,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID,
+			AuthorID:     r.AuthorID,
+			Title:        r.Title,
+			BodyPreview:  r.BodyPreview,
+			BodyLength:   int64(r.BodyLength),
+			HasImage:     r.HasImage,
+			AuthorName:   r.AuthorName,
+			LikeCount:    r.LikeCount,
+			CommentCount: r.CommentCount,
+			LikedByMe:    r.LikedByMe,
+			CreatedAt:    r.CreatedAt,
 		})
 		if err != nil {
 			return nil, err
@@ -226,6 +234,31 @@ func postsFromOldest(rows []sqlcgen.ListPostsByTopicOldestRow) ([]domain.PostSum
 		out = append(out, d)
 	}
 	return out, nil
+}
+
+// toDomainComment は DB から取得した行をドメインモデルのコメントに変換する。
+// 未編集を示す NULL の更新日時は、そのまま nil として扱う。
+func toDomainComment(row sqlcgen.GetCommentRow) (domain.Comment, error) {
+	id, err := uuid.FromBytes(row.ID)
+	if err != nil {
+		return domain.Comment{}, err
+	}
+	postID, err := uuid.FromBytes(row.PostID)
+	if err != nil {
+		return domain.Comment{}, err
+	}
+	authorID, err := uuid.FromBytes(row.AuthorID)
+	if err != nil {
+		return domain.Comment{}, err
+	}
+	comment := domain.Comment{
+		Id: id.String(), PostID: postID.String(), AuthorID: authorID.String(),
+		AuthorName: row.AuthorName, Body: row.Body, CreatedAt: row.CreatedAt,
+	}
+	if row.UpdatedAt.Valid {
+		comment.UpdatedAt = &row.UpdatedAt.Time
+	}
+	return comment, nil
 }
 
 // viewerBinaryUUID は閲覧者の ID を BINARY(16) 用のバイト列にする。

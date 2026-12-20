@@ -30,6 +30,10 @@ model Post {
   @doc("いいねの数")
   likeCount: int32;
 
+  @doc("この投稿に付いたコメントの総数")
+  @minValue(0)
+  commentCount: int32;
+
   @doc("自分がいいねを押したかどうか。 未ログインなら false")
   likedByMe: boolean;
 
@@ -68,6 +72,10 @@ model PostSummary {
   @doc("いいねの数")
   likeCount: int32;
 
+  @doc("この投稿に付いたコメントの総数")
+  @minValue(0)
+  commentCount: int32;
+
   @doc("自分がいいねを押したかどうか。 未ログインなら false")
   likedByMe: boolean;
 
@@ -104,6 +112,57 @@ model CreatePostRequest {
 
 @doc("投稿の編集。 決まりは作成と同じ")
 model UpdatePostRequest is CreatePostRequest;
+
+@doc("掲示板の投稿に付いたコメント")
+model Comment {
+  id: uuid;
+
+  @doc("コメント先の投稿ID")
+  postId: uuid;
+
+  @doc("コメントを書いた人の現在の表示名")
+  authorName: string;
+
+  @doc("本文。改行を含むプレーンテキスト")
+  @minLength(1)
+  @maxLength(500)
+  body: string;
+
+  @doc("自分が書いたコメントかどうか。未ログインなら false")
+  isMine: boolean;
+
+  @doc("作成日時（UTC）")
+  createdAt: utcDateTime;
+
+  @doc("最後に編集した日時（UTC）。未編集なら省略する")
+  updatedAt?: utcDateTime;
+}
+
+@doc("投稿に付いたコメントの1ページ分")
+model CommentPage {
+  @doc("作成日時の昇順。同時刻ならコメントIDの昇順")
+  @maxItems(10)
+  items: Comment[];
+
+  @doc("この投稿に付いたコメントの総数")
+  @minValue(0)
+  totalCount: int32;
+
+  @doc("1ページ10件で数えた総ページ数。コメントが0件でも1")
+  @minValue(1)
+  totalPages: int32;
+}
+
+@doc("コメントの作成リクエスト")
+model CreateCommentRequest {
+  @doc("前後の空白を取り除いて保存する。空白だけの本文は受け付けない")
+  @minLength(1)
+  @maxLength(500)
+  body: string;
+}
+
+@doc("コメントの編集。本文の条件は作成時と同じ")
+model UpdateCommentRequest is CreateCommentRequest;
 
 @doc("ソート順")
 enum SortOrder {

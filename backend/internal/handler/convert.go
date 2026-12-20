@@ -55,16 +55,17 @@ func toAPIPost(p domain.Post, viewerID string) (api.Post, error) {
 		updatedAt = &utc
 	}
 	return api.Post{
-		Id:         id,
-		Title:      p.Title,
-		Body:       p.Body,
-		AuthorName: p.AuthorName,
-		LikeCount:  p.LikeCount,
-		LikedByMe:  p.LikedByMe,
-		IsMine:     viewerID != "" && p.AuthorID == viewerID,
-		CreatedAt:  p.CreatedAt.UTC(),
-		UpdatedAt:  updatedAt,
-		Topic:      api.Topic{Slug: p.Topic.Slug, Name: p.Topic.Name},
+		Id:           id,
+		Title:        p.Title,
+		Body:         p.Body,
+		AuthorName:   p.AuthorName,
+		LikeCount:    p.LikeCount,
+		CommentCount: p.CommentCount,
+		LikedByMe:    p.LikedByMe,
+		IsMine:       viewerID != "" && p.AuthorID == viewerID,
+		CreatedAt:    p.CreatedAt.UTC(),
+		UpdatedAt:    updatedAt,
+		Topic:        api.Topic{Slug: p.Topic.Slug, Name: p.Topic.Name},
 	}, nil
 }
 
@@ -87,17 +88,45 @@ func toAPIPostSummary(p domain.PostSummary, viewerID string) (api.PostSummary, e
 	}
 
 	return api.PostSummary{
-		Id:          id,
-		Title:       p.Title,
-		BodyPreview: p.BodyPreview,
-		Truncated:   p.Truncated,
-		HasImage:    p.HasImage,
-		AuthorName:  p.AuthorName,
-		LikeCount:   p.LikeCount,
-		LikedByMe:   p.LikedByMe,
-		IsMine:      viewerID != "" && p.AuthorID == viewerID,
-		CreatedAt:   p.CreatedAt.UTC(),
-		Topic:       api.Topic{Name: p.Topic.Name, Slug: p.Topic.Slug},
+		Id:           id,
+		Title:        p.Title,
+		BodyPreview:  p.BodyPreview,
+		Truncated:    p.Truncated,
+		HasImage:     p.HasImage,
+		AuthorName:   p.AuthorName,
+		LikeCount:    p.LikeCount,
+		CommentCount: p.CommentCount,
+		LikedByMe:    p.LikedByMe,
+		IsMine:       viewerID != "" && p.AuthorID == viewerID,
+		CreatedAt:    p.CreatedAt.UTC(),
+		Topic:        api.Topic{Name: p.Topic.Name, Slug: p.Topic.Slug},
+	}, nil
+}
+
+// toAPIComment は作成者 ID を公開せず API の形式に変換する。
+// 閲覧者本人が書いた場合だけ IsMine を true、未ログインは false とする。
+func toAPIComment(c domain.Comment, viewerID string) (api.Comment, error) {
+	id, err := uuid.Parse(c.Id)
+	if err != nil {
+		return api.Comment{}, err
+	}
+	postID, err := uuid.Parse(c.PostID)
+	if err != nil {
+		return api.Comment{}, err
+	}
+	var updatedAt *time.Time
+	if c.UpdatedAt != nil {
+		utc := c.UpdatedAt.UTC()
+		updatedAt = &utc
+	}
+	return api.Comment{
+		Id:         id,
+		PostId:     postID,
+		AuthorName: c.AuthorName,
+		Body:       c.Body,
+		IsMine:     viewerID != "" && viewerID == c.AuthorID,
+		CreatedAt:  c.CreatedAt.UTC(),
+		UpdatedAt:  updatedAt,
 	}, nil
 }
 

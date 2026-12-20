@@ -16,6 +16,23 @@
 
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `comments` (
+  `id` binary(16) NOT NULL,
+  `post_id` binary(16) NOT NULL,
+  `author_id` binary(16) NOT NULL,
+  `body` varchar(500) NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_comments_post_created_id` (`post_id`,`created_at`,`id`),
+  KEY `idx_comments_author` (`author_id`),
+  CONSTRAINT `fk_comments_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_comments_post` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_comments_body` CHECK ((char_length(`body`) between 1 and 500))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `likes` (
   `post_id` binary(16) NOT NULL,
   `author_id` binary(16) NOT NULL,
