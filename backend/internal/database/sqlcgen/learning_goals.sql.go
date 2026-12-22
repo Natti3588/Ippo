@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"strings"
 )
 
 const createUserLearningGoal = `-- name: CreateUserLearningGoal :exec
@@ -95,6 +96,59 @@ func (q *Queries) ListLearningGoalsByUser(ctx context.Context, userID []byte) ([
 			&i.Slug,
 			&i.Name,
 			&i.DisplayOrder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLearningGoalsByUsers = `-- name: ListLearningGoalsByUsers :many
+SELECT ug.user_id, g.id, g.slug, g.name
+FROM learning_goals g
+JOIN user_learning_goals ug ON ug.goal_id = g.id
+WHERE ug.user_id IN (/*SLICE:user_ids*/?)
+ORDER BY g.display_order ASC
+`
+
+type ListLearningGoalsByUsersRow struct {
+	UserID []byte
+	ID     []byte
+	Slug   string
+	Name   string
+}
+
+func (q *Queries) ListLearningGoalsByUsers(ctx context.Context, userIds [][]byte) ([]ListLearningGoalsByUsersRow, error) {
+	query := listLearningGoalsByUsers
+	var queryParams []interface{}
+	if len(userIds) > 0 {
+		for _, v := range userIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:user_ids*/?", strings.Repeat(",?", len(userIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:user_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLearningGoalsByUsersRow
+	for rows.Next() {
+		var i ListLearningGoalsByUsersRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.ID,
+			&i.Slug,
+			&i.Name,
 		); err != nil {
 			return nil, err
 		}
