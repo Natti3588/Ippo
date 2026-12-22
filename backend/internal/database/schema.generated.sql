@@ -33,6 +33,19 @@ CREATE TABLE `comments` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `learning_goals` (
+  `id` binary(16) NOT NULL,
+  `slug` varchar(64) NOT NULL,
+  `name` varchar(50) NOT NULL,
+  `display_order` int NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `slug` (`slug`),
+  CONSTRAINT `chk_learning_goals_name` CHECK ((char_length(`name`) between 1 and 50)),
+  CONSTRAINT `chk_learning_goals_slug` CHECK (regexp_like(`slug`,_utf8mb4'^[a-z0-9-]+$',_utf8mb4'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `likes` (
   `post_id` binary(16) NOT NULL,
   `author_id` binary(16) NOT NULL,
@@ -96,6 +109,17 @@ CREATE TABLE `topics` (
   UNIQUE KEY `slug` (`slug`),
   CONSTRAINT `chk_topics_name` CHECK ((char_length(`name`) between 1 and 50)),
   CONSTRAINT `chk_topics_slug` CHECK (regexp_like(`slug`,_utf8mb4'^[a-z0-9-]+$',_utf8mb4'c'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_learning_goals` (
+  `user_id` binary(16) NOT NULL,
+  `goal_id` binary(16) NOT NULL,
+  PRIMARY KEY (`user_id`,`goal_id`),
+  KEY `idx_user_learning_goals_goal` (`goal_id`),
+  CONSTRAINT `fk_user_learning_goals_goal` FOREIGN KEY (`goal_id`) REFERENCES `learning_goals` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_user_learning_goals_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

@@ -18,6 +18,13 @@ type Comment struct {
 	UpdatedAt sql.NullTime
 }
 
+type LearningGoal struct {
+	ID           []byte
+	Slug         string
+	Name         string
+	DisplayOrder int32
+}
+
 type Like struct {
 	PostID    []byte
 	AuthorID  []byte
@@ -60,4 +67,9 @@ type User struct {
 	CreatedAt    time.Time
 	Email        string
 	PasswordHash string
+}
+
+type UserLearningGoal struct {
+	UserID []byte
+	GoalID []byte
 }
