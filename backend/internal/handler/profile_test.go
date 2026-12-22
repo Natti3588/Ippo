@@ -51,7 +51,7 @@ func (fixedStudy) Summary(context.Context, string) (domain.StudySummary, error) 
 func profileRouter(repo service.LearnerRepository) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
 	learner := NewLearnerHandler(service.NewLearnerService(repo, fixedStudy{}), logger)
-	return LimitBody(api.HandlerWithOptions(NewServer(nil, nil, nil, nil, learner), api.StdHTTPServerOptions{
+	return LimitBody(api.HandlerWithOptions(NewServer(nil, nil, nil, nil, learner, nil), api.StdHTTPServerOptions{
 		BaseURL: "/api", ErrorHandlerFunc: ParamErrorHandler(logger),
 	}))
 }

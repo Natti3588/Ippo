@@ -191,7 +191,79 @@ func toAPILearnerProfile(p domain.LearnerProfile, viewerID string) (api.LearnerP
 		CurrentStreak: p.CurrentStreak,
 		TotalDays:     p.TotalDays,
 		IsMe:          viewerID != "" && p.Id == viewerID,
+		Blocking:      p.Blocking,
 	}, nil
+}
+
+func toAPIConversationPartner(p domain.ConversationPartner) (api.ConversationPartner, error) {
+	id, err := uuid.Parse(p.Id)
+	if err != nil {
+		return api.ConversationPartner{}, fmt.Errorf("学習者ID: %qの解析に失敗: %w", p.Id, err)
+	}
+	return api.ConversationPartner{Id: id, DisplayName: p.DisplayName}, nil
+}
+
+func toAPIConversationSummaries(items []domain.ConversationSummary) ([]api.ConversationSummary, error) {
+	out := make([]api.ConversationSummary, 0, len(items))
+	for _, c := range items {
+		partner, err := toAPIConversationPartner(c.Partner)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, api.ConversationSummary{
+			Partner:            partner,
+			LastMessagePreview: c.LastMessagePreview,
+			Truncated:          c.Truncated,
+			LastSentAt:         c.LastSentAt,
+			HasUnread:          c.HasUnread,
+		})
+	}
+	return out, nil
+}
+
+func toAPIConversationState(s domain.ConversationState) (api.ConversationState, error) {
+	partner, err := toAPIConversationPartner(s.Partner)
+	if err != nil {
+		return api.ConversationState{}, err
+	}
+	state := api.ConversationState{Partner: partner, CanSend: s.Restriction == domain.SendAllowed}
+	if !state.CanSend {
+		restriction := api.SendRestriction(s.Restriction)
+		state.Restriction = &restriction
+	}
+	return state, nil
+}
+
+func toAPIMessage(m domain.Message, viewerID string) (api.Message, error) {
+	id, err := uuid.Parse(m.Id)
+	if err != nil {
+		return api.Message{}, fmt.Errorf("メッセージID: %qの解析に失敗: %w", m.Id, err)
+	}
+	return api.Message{Id: id, Body: m.Body, SentAt: m.SentAt, IsMine: m.SenderID == viewerID}, nil
+}
+
+func toAPIMessagePage(p domain.MessagePage, viewerID string) (api.MessagePage, error) {
+	items := make([]api.Message, 0, len(p.Items))
+	for _, m := range p.Items {
+		item, err := toAPIMessage(m, viewerID)
+		if err != nil {
+			return api.MessagePage{}, err
+		}
+		items = append(items, item)
+	}
+	return api.MessagePage{Items: items, HasMore: p.HasMore}, nil
+}
+
+func toAPIBlockedLearners(items []domain.BlockedLearner) ([]api.BlockedLearner, error) {
+	out := make([]api.BlockedLearner, 0, len(items))
+	for _, l := range items {
+		id, err := uuid.Parse(l.Id)
+		if err != nil {
+			return nil, fmt.Errorf("学習者ID: %qの解析に失敗: %w", l.Id, err)
+		}
+		out = append(out, api.BlockedLearner{Id: id, DisplayName: l.DisplayName})
+	}
+	return out, nil
 }
 
 func toAPIStudySummary(s domain.StudySummary) api.StudySummary {
