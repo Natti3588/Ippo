@@ -31,8 +31,21 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const getUserBio = `-- name: GetUserBio :one
+SELECT bio
+FROM users
+WHERE id = ?
+`
+
+func (q *Queries) GetUserBio(ctx context.Context, id []byte) (string, error) {
+	row := q.db.QueryRowContext(ctx, getUserBio, id)
+	var bio string
+	err := row.Scan(&bio)
+	return bio, err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, display_name, created_at, email, password_hash
+SELECT id, display_name, created_at, email, password_hash, bio
 FROM users
 WHERE email = ?
 `
@@ -46,8 +59,25 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.Email,
 		&i.PasswordHash,
+		&i.Bio,
 	)
 	return i, err
+}
+
+const updateUserBio = `-- name: UpdateUserBio :exec
+UPDATE users
+SET bio = ?
+WHERE id = ?
+`
+
+type UpdateUserBioParams struct {
+	Bio string
+	ID  []byte
+}
+
+func (q *Queries) UpdateUserBio(ctx context.Context, arg UpdateUserBioParams) error {
+	_, err := q.db.ExecContext(ctx, updateUserBio, arg.Bio, arg.ID)
+	return err
 }
 
 const updateUserDisplayName = `-- name: UpdateUserDisplayName :exec

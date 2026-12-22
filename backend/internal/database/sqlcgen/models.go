@@ -67,6 +67,7 @@ type User struct {
 	CreatedAt    time.Time
 	Email        string
 	PasswordHash string
+	Bio          string
 }
 
 type UserLearningGoal struct {

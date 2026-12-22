@@ -130,8 +130,10 @@ CREATE TABLE `users` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `email` varchar(254) NOT NULL,
   `password_hash` varchar(255) NOT NULL,
+  `bio` varchar(500) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`),
+  CONSTRAINT `chk_users_bio` CHECK ((char_length(`bio`) <= 500)),
   CONSTRAINT `chk_users_display_name` CHECK ((char_length(`display_name`) between 1 and 50))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
