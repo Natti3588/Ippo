@@ -72,10 +72,12 @@ func main() {
 	boardRepo := repository.NewBoardRepository(db)
 	studyRepo := repository.NewStudyRepository(db)
 	authRepo := repository.NewAuthRepository(db)
+	learnerRepo := repository.NewLearnerRepository(db)
 
 	boardSvc := service.NewBoardService(boardRepo)
 	studySvc := service.NewStudyService(studyRepo, time.Now)
 	authSvc := service.NewAuthService(authRepo)
+	learnerSvc := service.NewLearnerService(learnerRepo)
 
 	bucket := os.Getenv("UPLOAD_BUCKET")
 	var uploadSvc *service.UploadService
@@ -100,9 +102,10 @@ func main() {
 	boardHandler := handler.NewBoardHandler(boardSvc, logger)
 	authHandler := handler.NewAuthHandler(authSvc, logger, secureCookie)
 	studyHandler := handler.NewStudyHandler(studySvc, logger)
+	learnerHandler := handler.NewLearnerHandler(learnerSvc, logger)
 	authMiddleware := handler.NewAuthMiddleware(authSvc, logger)
 	uploadHandler := handler.NewUploadHandler(uploadSvc, logger)
-	h := handler.NewServer(boardHandler, authHandler, uploadHandler, studyHandler)
+	h := handler.NewServer(boardHandler, authHandler, uploadHandler, studyHandler, learnerHandler)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", handler.Health)

@@ -137,6 +137,24 @@ func toAPICurrentUser(u domain.User) api.CurrentUser {
 	}
 }
 
+func toAPILearningGoals(goals []domain.LearningGoal) []api.LearningGoal {
+	out := make([]api.LearningGoal, 0, len(goals))
+	for _, g := range goals {
+		out = append(out, api.LearningGoal{
+			Slug: g.Slug,
+			Name: g.Name,
+		})
+	}
+	return out
+}
+
+func toAPIMyProfile(p domain.MyProfile) api.MyProfile {
+	return api.MyProfile{
+		Goals: toAPILearningGoals(p.Goals),
+		Bio:   p.Bio,
+	}
+}
+
 func toAPIStudySummary(s domain.StudySummary) api.StudySummary {
 	return api.StudySummary{
 		StudiedToday:  s.StudiedToday,
