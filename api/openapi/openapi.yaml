@@ -207,6 +207,26 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
       security:
         - SessionAuth: []
+  /goals:
+    get:
+      operationId: Goals_list
+      description: 選べる学習目標の一覧を取得する
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LearningGoal'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /me:
     get:
       operationId: Me_get
@@ -268,6 +288,70 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateProfileRequest'
+      security:
+        - SessionAuth: []
+  /me/profile:
+    get:
+      operationId: Profile_get
+      description: 自分の学習目標と自己紹介を取得する
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+    put:
+      operationId: Profile_update
+      summary: 自分の学習目標と自己紹介を保存する
+      description: 送った内容で全体を置き換える。 前に選んでいて、今回送らなかった学習目標は外れる
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMyProfileRequest'
       security:
         - SessionAuth: []
   /me/study:
@@ -967,6 +1051,19 @@ components:
           type: string
           description: 投稿に使われる名前
       description: ログイン中のユーザーの情報
+    LearningGoal:
+      type: object
+      required:
+        - slug
+        - name
+      properties:
+        slug:
+          type: string
+          description: 学習目標の識別子。 選んだ目標の保存に使う
+        name:
+          type: string
+          description: 画面に表示する名前
+      description: 学習目標
     LoginRequest:
       type: object
       required:
@@ -981,6 +1078,21 @@ components:
           type: string
           description: ログインに使われるパスワード
       description: ログインリクエスト
+    MyProfile:
+      type: object
+      required:
+        - goals
+        - bio
+      properties:
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningGoal'
+          description: 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空
+        bio:
+          type: string
+          description: 自己紹介。 書いていなければ空文字
+      description: 自分の学習目標と自己紹介
     Post:
       type: object
       required:
@@ -1242,6 +1354,23 @@ components:
           maxLength: 500
           description: 前後の空白を取り除いて保存する。空白だけの本文は受け付けない
       description: コメントの編集。本文の条件は作成時と同じ
+    UpdateMyProfileRequest:
+      type: object
+      required:
+        - goals
+        - bio
+      properties:
+        goals:
+          type: array
+          items:
+            type: string
+          maxItems: 7
+          description: 選ぶ学習目標の `slug`。 空なら、どれも選んでいない状態にする
+        bio:
+          type: string
+          maxLength: 500
+          description: 自己紹介。 前後の空白を除いて保存する。 空文字なら、書いていない状態にする
+      description: 学習目標と自己紹介の変更
     UpdatePostRequest:
       type: object
       required:

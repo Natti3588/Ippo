@@ -85,6 +85,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 選べる学習目標の一覧を取得する */
+        get: operations["Goals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -101,6 +118,27 @@ export interface paths {
         head?: never;
         /** ユーザーの表示名を変更する */
         patch: operations["Me_update"];
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 自分の学習目標と自己紹介を取得する */
+        get: operations["Profile_get"];
+        /**
+         * 自分の学習目標と自己紹介を保存する
+         * @description 送った内容で全体を置き換える。 前に選んでいて、今回送らなかった学習目標は外れる
+         */
+        put: operations["Profile_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/study": {
@@ -345,6 +383,13 @@ export interface components {
             /** @description 投稿に使われる名前 */
             displayName: string;
         };
+        /** @description 学習目標 */
+        LearningGoal: {
+            /** @description 学習目標の識別子。 選んだ目標の保存に使う */
+            slug: string;
+            /** @description 画面に表示する名前 */
+            name: string;
+        };
         /** @description ログインリクエスト */
         LoginRequest: {
             /**
@@ -354,6 +399,13 @@ export interface components {
             email: string;
             /** @description ログインに使われるパスワード */
             password: string;
+        };
+        /** @description 自分の学習目標と自己紹介 */
+        MyProfile: {
+            /** @description 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空 */
+            goals: components["schemas"]["LearningGoal"][];
+            /** @description 自己紹介。 書いていなければ空文字 */
+            bio: string;
         };
         /** @description トピックに書き込む投稿 */
         Post: {
@@ -523,6 +575,13 @@ export interface components {
         UpdateCommentRequest: {
             /** @description 前後の空白を取り除いて保存する。空白だけの本文は受け付けない */
             body: string;
+        };
+        /** @description 学習目標と自己紹介の変更 */
+        UpdateMyProfileRequest: {
+            /** @description 選ぶ学習目標の `slug`。 空なら、どれも選んでいない状態にする */
+            goals: string[];
+            /** @description 自己紹介。 前後の空白を除いて保存する。 空文字なら、書いていない状態にする */
+            bio: string;
         };
         /** @description 投稿の編集。 決まりは作成と同じ */
         UpdatePostRequest: {
@@ -844,6 +903,35 @@ export interface operations {
             };
         };
     };
+    Goals_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningGoal"][];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     Me_get: {
         parameters: {
             query?: never;
@@ -902,6 +990,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProfile"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Profile_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMyProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProfile"];
                 };
             };
             /** @description 入力が不正 */

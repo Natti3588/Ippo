@@ -91,6 +91,15 @@ type CurrentUser struct {
 	Email openapi_types.Email `json:"email"`
 }
 
+// LearningGoal 学習目標
+type LearningGoal struct {
+	// Name 画面に表示する名前
+	Name string `json:"name"`
+
+	// Slug 学習目標の識別子。 選んだ目標の保存に使う
+	Slug string `json:"slug"`
+}
+
 // LoginRequest ログインリクエスト
 type LoginRequest struct {
 	// Email ログインに使うメールアドレス
@@ -98,6 +107,15 @@ type LoginRequest struct {
 
 	// Password ログインに使われるパスワード
 	Password string `json:"password"`
+}
+
+// MyProfile 自分の学習目標と自己紹介
+type MyProfile struct {
+	// Bio 自己紹介。 書いていなければ空文字
+	Bio string `json:"bio"`
+
+	// Goals 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空
+	Goals []LearningGoal `json:"goals"`
 }
 
 // Post トピックに書き込む投稿
@@ -259,6 +277,15 @@ type UpdateCommentRequest struct {
 	Body string `json:"body"`
 }
 
+// UpdateMyProfileRequest 学習目標と自己紹介の変更
+type UpdateMyProfileRequest struct {
+	// Bio 自己紹介。 前後の空白を除いて保存する。 空文字なら、書いていない状態にする
+	Bio string `json:"bio"`
+
+	// Goals 選ぶ学習目標の `slug`。 空なら、どれも選んでいない状態にする
+	Goals []string `json:"goals"`
+}
+
 // UpdatePostRequest 投稿の編集。 決まりは作成と同じ
 type UpdatePostRequest struct {
 	Body  string `json:"body"`
@@ -334,6 +361,9 @@ type CommentsUpdateJSONRequestBody = UpdateCommentRequest
 // MeUpdateJSONRequestBody defines body for MeUpdate for application/json ContentType.
 type MeUpdateJSONRequestBody = UpdateProfileRequest
 
+// ProfileUpdateJSONRequestBody defines body for ProfileUpdate for application/json ContentType.
+type ProfileUpdateJSONRequestBody = UpdateMyProfileRequest
+
 // PostsUpdateJSONRequestBody defines body for PostsUpdate for application/json ContentType.
 type PostsUpdateJSONRequestBody = UpdatePostRequest
 
@@ -360,12 +390,21 @@ type ServerInterface interface {
 
 	// (PUT /comments/{commentId})
 	CommentsUpdate(w http.ResponseWriter, r *http.Request, commentId Uuid)
+
+	// (GET /goals)
+	GoalsList(w http.ResponseWriter, r *http.Request)
 	// MeGet ログイン中のユーザーを取得する
 	// (GET /me)
 	MeGet(w http.ResponseWriter, r *http.Request)
 	// MeUpdate ユーザーの表示名を変更する
 	// (PATCH /me)
 	MeUpdate(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/profile)
+	ProfileGet(w http.ResponseWriter, r *http.Request)
+	// ProfileUpdate 自分の学習目標と自己紹介を保存する
+	// (PUT /me/profile)
+	ProfileUpdate(w http.ResponseWriter, r *http.Request)
 
 	// (GET /me/study)
 	StudyGet(w http.ResponseWriter, r *http.Request)
@@ -516,6 +555,20 @@ func (siw *ServerInterfaceWrapper) CommentsUpdate(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GoalsList operation middleware
+func (siw *ServerInterfaceWrapper) GoalsList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GoalsList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MeGet operation middleware
 func (siw *ServerInterfaceWrapper) MeGet(w http.ResponseWriter, r *http.Request) {
 
@@ -535,6 +588,34 @@ func (siw *ServerInterfaceWrapper) MeUpdate(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MeUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProfileGet operation middleware
+func (siw *ServerInterfaceWrapper) ProfileGet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProfileGet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProfileUpdate operation middleware
+func (siw *ServerInterfaceWrapper) ProfileUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProfileUpdate(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1064,8 +1145,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/signup", wrapper.AuthSignup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsRemove)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals", wrapper.GoalsList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.MeGet)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me", wrapper.MeUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/profile", wrapper.ProfileGet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/profile", wrapper.ProfileUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/study", wrapper.StudyGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/study/today", wrapper.StudyRecordToday)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts", wrapper.PostsList)
