@@ -50,6 +50,20 @@ func toDomainLearningGoals(goals []sqlcgen.LearningGoal) ([]domain.LearningGoal,
 	return out, nil
 }
 
+func toDomainLearnerSummary(r sqlcgen.ListLearnersByGoalRow, goals []domain.LearningGoal) (domain.LearnerSummary, error) {
+	id, err := uuid.FromBytes(r.ID)
+	if err != nil {
+		return domain.LearnerSummary{}, fmt.Errorf("学習者IDの変換に失敗: %w", err)
+	}
+	return domain.LearnerSummary{
+		Id:          id.String(),
+		DisplayName: r.DisplayName,
+		Goals:       goals,
+		BioPreview:  r.BioPreview,
+		Truncated:   int(r.BioLength) > utf8.RuneCountInString(r.BioPreview),
+	}, nil
+}
+
 // toBinaryUUID はドメインの文字列 ID を BINARY(16) 用のバイト列にする。
 func toBinaryUUID(s string) ([]byte, error) {
 	parsed, err := uuid.Parse(s)
