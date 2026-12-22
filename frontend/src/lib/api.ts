@@ -47,6 +47,7 @@ export type SendRestriction = Schemas["SendRestriction"];
 export type Message = Schemas["Message"];
 export type MessagePage = Schemas["MessagePage"];
 export type UnreadCount = Schemas["UnreadCount"];
+export type BlockedLearner = Schemas["BlockedLearner"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
 export type WeeklyRanking = Schemas["WeeklyRanking"];
@@ -139,6 +140,16 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ messageId }),
     }),
+
+  // --- ブロック ---
+
+  blocks: () => request<BlockedLearner[]>("/me/blocks"),
+
+  block: (learnerId: string) =>
+    request<void>(`/me/blocks/${encodeURIComponent(learnerId)}`, { method: "PUT" }),
+
+  unblock: (learnerId: string) =>
+    request<void>(`/me/blocks/${encodeURIComponent(learnerId)}`, { method: "DELETE" }),
 
   // --- 掲示板 ---
 
