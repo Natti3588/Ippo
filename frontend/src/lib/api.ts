@@ -41,6 +41,12 @@ export type MyProfile = Schemas["MyProfile"];
 export type LearnerSummary = Schemas["LearnerSummary"];
 export type LearnerPage = Schemas["LearnerPage"];
 export type LearnerProfile = Schemas["LearnerProfile"];
+export type ConversationSummary = Schemas["ConversationSummary"];
+export type ConversationState = Schemas["ConversationState"];
+export type SendRestriction = Schemas["SendRestriction"];
+export type Message = Schemas["Message"];
+export type MessagePage = Schemas["MessagePage"];
+export type UnreadCount = Schemas["UnreadCount"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
 export type WeeklyRanking = Schemas["WeeklyRanking"];
@@ -105,6 +111,34 @@ export const api = {
 
   learner: (learnerId: string) =>
     request<LearnerProfile>(`/learners/${encodeURIComponent(learnerId)}`),
+
+  // --- 会話とメッセージ ---
+
+  conversations: () => request<ConversationSummary[]>("/me/conversations"),
+
+  unreadCount: () => request<UnreadCount>("/me/conversations/unread-count"),
+
+  // 送れるかどうかと、送れない理由を返す
+  conversation: (learnerId: string) =>
+    request<ConversationState>(`/me/conversations/${encodeURIComponent(learnerId)}`),
+
+  // 何も付けなければ最新の分、before はそれより前、after はそれより後を返す
+  messages: (learnerId: string, cursor: { before: string } | { after: string } | null = null) =>
+    request<MessagePage>(
+      `/me/conversations/${encodeURIComponent(learnerId)}/messages${cursor ? `?${new URLSearchParams(cursor)}` : ""}`,
+    ),
+
+  sendMessage: (learnerId: string, body: string) =>
+    request<Message>(`/me/conversations/${encodeURIComponent(learnerId)}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
+    }),
+
+  markRead: (learnerId: string, messageId: string) =>
+    request<void>(`/me/conversations/${encodeURIComponent(learnerId)}/read`, {
+      method: "PUT",
+      body: JSON.stringify({ messageId }),
+    }),
 
   // --- 掲示板 ---
 
