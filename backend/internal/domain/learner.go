@@ -33,4 +33,5 @@ type LearnerProfile struct {
 	Bio           string
 	CurrentStreak int32
 	TotalDays     int32
+	Blocking      bool
 }
