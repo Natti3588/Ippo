@@ -30,6 +30,26 @@ func toDomainTopics(topics []sqlcgen.Topic) ([]domain.Topic, error) {
 	return out, nil
 }
 
+func toDomainLearningGoal(g sqlcgen.LearningGoal) (domain.LearningGoal, error) {
+	id, err := uuid.FromBytes(g.ID)
+	if err != nil {
+		return domain.LearningGoal{}, fmt.Errorf("学習目標IDの変換に失敗: %w", err)
+	}
+	return domain.LearningGoal{Id: id.String(), Slug: g.Slug, Name: g.Name}, nil
+}
+
+func toDomainLearningGoals(goals []sqlcgen.LearningGoal) ([]domain.LearningGoal, error) {
+	out := make([]domain.LearningGoal, 0, len(goals))
+	for _, g := range goals {
+		d, err := toDomainLearningGoal(g)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
 // toBinaryUUID はドメインの文字列 ID を BINARY(16) 用のバイト列にする。
 func toBinaryUUID(s string) ([]byte, error) {
 	parsed, err := uuid.Parse(s)
