@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+type Block struct {
+	BlockerID []byte
+	BlockedID []byte
+	CreatedAt time.Time
+}
+
 type Comment struct {
 	ID        []byte
 	PostID    []byte

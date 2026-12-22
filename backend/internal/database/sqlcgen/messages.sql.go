@@ -50,6 +50,60 @@ func (q *Queries) GetMessage(ctx context.Context, id []byte) (Message, error) {
 	return i, err
 }
 
+const getSendConditions = `-- name: GetSendConditions :one
+SELECT
+  EXISTS (
+    SELECT 1 FROM blocks mb
+    WHERE mb.blocker_id = ? AND mb.blocked_id = ?
+  ) AS blocking,
+  EXISTS (
+    SELECT 1 FROM blocks pb
+    WHERE pb.blocker_id = ? AND pb.blocked_id = ?
+  ) AS blocked_by_partner,
+  EXISTS (
+    SELECT 1 FROM messages mm
+    WHERE mm.conversation_id = ? AND mm.sender_id = ?
+  ) AS sent_by_me,
+  EXISTS (
+    SELECT 1 FROM messages pm
+    WHERE pm.conversation_id = ? AND pm.sender_id = ?
+  ) AS sent_by_partner
+`
+
+type GetSendConditionsParams struct {
+	Me             []byte
+	Partner        []byte
+	ConversationID []byte
+}
+
+type GetSendConditionsRow struct {
+	Blocking         bool
+	BlockedByPartner bool
+	SentByMe         bool
+	SentByPartner    bool
+}
+
+func (q *Queries) GetSendConditions(ctx context.Context, arg GetSendConditionsParams) (GetSendConditionsRow, error) {
+	row := q.db.QueryRowContext(ctx, getSendConditions,
+		arg.Me,
+		arg.Partner,
+		arg.Partner,
+		arg.Me,
+		arg.ConversationID,
+		arg.Me,
+		arg.ConversationID,
+		arg.Partner,
+	)
+	var i GetSendConditionsRow
+	err := row.Scan(
+		&i.Blocking,
+		&i.BlockedByPartner,
+		&i.SentByMe,
+		&i.SentByPartner,
+	)
+	return i, err
+}
+
 const listLatestMessages = `-- name: ListLatestMessages :many
 SELECT id, conversation_id, sender_id, body, created_at
 FROM messages
