@@ -15,7 +15,7 @@ import (
 
 func TestPostRequestLimits(t *testing.T) {
 	board := NewBoardHandler(service.NewBoardService(nil), slog.New(slog.DiscardHandler))
-	server := NewServer(board, nil, nil, nil)
+	server := NewServer(board, nil, nil, nil, nil)
 	router := LimitBody(api.HandlerWithOptions(server, api.StdHTTPServerOptions{BaseURL: "/api"}))
 
 	// 上限ちょうどなら、容量チェックを通過して本文の文字数エラーになる。

@@ -43,6 +43,11 @@ export function Header() {
             <Link href="/study" className="hidden text-secondary hover:text-primary md:inline">
               学習の記録
             </Link>
+            {user && (
+              <Link href="/learners" className="text-secondary hover:text-primary">
+                ユーザー検索
+              </Link>
+            )}
           </nav>
         </div>
 
@@ -63,6 +68,7 @@ export function Header() {
               items={[
                 { label: "掲示板", href: BOARD_HREF },
                 { label: "学習の記録", href: "/study" },
+                { label: "ユーザー検索", href: "/learners" },
                 { label: "設定", href: "/settings" },
                 { type: "divider" },
                 { label: "ログアウト", onClick: logout },

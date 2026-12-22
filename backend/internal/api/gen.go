@@ -89,6 +89,69 @@ type CurrentUser struct {
 
 	// Email ログインに使うメールアドレス
 	Email openapi_types.Email `json:"email"`
+
+	// Id ログイン中のユーザーの ID。 自分のプロフィールを開くときに使う
+	Id Uuid `json:"id"`
+}
+
+// LearnerPage ユーザー検索の結果の1ページ分
+type LearnerPage struct {
+	// Items 1ページに最大 10 人。 最後に学習記録を付けた日が新しい順に並ぶ。 いなければ空
+	Items []LearnerSummary `json:"items"`
+
+	// TotalPages 総ページ数。 1人もいなくても 1
+	TotalPages int32 `json:"totalPages"`
+}
+
+// LearnerProfile 学習者のプロフィール
+type LearnerProfile struct {
+	// Bio 自己紹介。 書いていなければ空文字
+	Bio string `json:"bio"`
+
+	// CurrentStreak 連続学習日数。 今日まだ学習記録がなくても、昨日が学習日なら数は残る
+	CurrentStreak int32 `json:"currentStreak"`
+
+	// DisplayName 表示名
+	DisplayName string `json:"displayName"`
+
+	// Goals 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空
+	Goals []LearningGoal `json:"goals"`
+
+	// Id 学習者の ID
+	Id Uuid `json:"id"`
+
+	// IsMe 見ている学習者自身のプロフィールかどうか
+	IsMe bool `json:"isMe"`
+
+	// TotalDays 累計学習日数
+	TotalDays int32 `json:"totalDays"`
+}
+
+// LearnerSummary ユーザー検索の一覧の1行
+type LearnerSummary struct {
+	// BioPreview 自己紹介の先頭 100 文字
+	BioPreview string `json:"bioPreview"`
+
+	// DisplayName 表示名
+	DisplayName string `json:"displayName"`
+
+	// Goals その学習者が選んだ学習目標のすべて。 `GET /goals` と同じ順に並ぶ
+	Goals []LearningGoal `json:"goals"`
+
+	// Id 学習者の ID
+	Id Uuid `json:"id"`
+
+	// Truncated 自己紹介が 100 文字を超えるかどうか
+	Truncated bool `json:"truncated"`
+}
+
+// LearningGoal 学習目標
+type LearningGoal struct {
+	// Name 画面に表示する名前
+	Name string `json:"name"`
+
+	// Slug 学習目標の識別子。 選んだ目標の保存に使う
+	Slug string `json:"slug"`
 }
 
 // LoginRequest ログインリクエスト
@@ -98,6 +161,15 @@ type LoginRequest struct {
 
 	// Password ログインに使われるパスワード
 	Password string `json:"password"`
+}
+
+// MyProfile 自分の学習目標と自己紹介
+type MyProfile struct {
+	// Bio 自己紹介。 書いていなければ空文字
+	Bio string `json:"bio"`
+
+	// Goals 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空
+	Goals []LearningGoal `json:"goals"`
 }
 
 // Post トピックに書き込む投稿
@@ -259,6 +331,15 @@ type UpdateCommentRequest struct {
 	Body string `json:"body"`
 }
 
+// UpdateMyProfileRequest 学習目標と自己紹介の変更
+type UpdateMyProfileRequest struct {
+	// Bio 自己紹介。 前後の空白を除いて保存する。 空文字なら、書いていない状態にする
+	Bio string `json:"bio"`
+
+	// Goals 選ぶ学習目標の `slug`。 空なら、どれも選んでいない状態にする
+	Goals []string `json:"goals"`
+}
+
 // UpdatePostRequest 投稿の編集。 決まりは作成と同じ
 type UpdatePostRequest struct {
 	Body  string `json:"body"`
@@ -298,6 +379,21 @@ type ListPostsQueryPage = int32
 // ListPostsQuerySort ソート順
 type ListPostsQuerySort = SortOrder
 
+// SearchLearnersQueryGoal defines model for SearchLearnersQuery.goal.
+type SearchLearnersQueryGoal = string
+
+// SearchLearnersQueryPage defines model for SearchLearnersQuery.page.
+type SearchLearnersQueryPage = int32
+
+// LearnersListParams defines parameters for LearnersList.
+type LearnersListParams struct {
+	// Goal 探す学習目標の `slug`
+	Goal SearchLearnersQueryGoal `form:"goal" json:"goal"`
+
+	// Page ページ番号。 1 から始まる。 範囲外なら items は空
+	Page *SearchLearnersQueryPage `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // PostsListParams defines parameters for PostsList.
 type PostsListParams struct {
 	// Sort 投稿一覧の並び順
@@ -334,6 +430,9 @@ type CommentsUpdateJSONRequestBody = UpdateCommentRequest
 // MeUpdateJSONRequestBody defines body for MeUpdate for application/json ContentType.
 type MeUpdateJSONRequestBody = UpdateProfileRequest
 
+// ProfileUpdateJSONRequestBody defines body for ProfileUpdate for application/json ContentType.
+type ProfileUpdateJSONRequestBody = UpdateMyProfileRequest
+
 // PostsUpdateJSONRequestBody defines body for PostsUpdate for application/json ContentType.
 type PostsUpdateJSONRequestBody = UpdatePostRequest
 
@@ -360,12 +459,27 @@ type ServerInterface interface {
 
 	// (PUT /comments/{commentId})
 	CommentsUpdate(w http.ResponseWriter, r *http.Request, commentId Uuid)
+
+	// (GET /goals)
+	GoalsList(w http.ResponseWriter, r *http.Request)
+	// LearnersList 学習目標で学習者を探す
+	// (GET /learners)
+	LearnersList(w http.ResponseWriter, r *http.Request, params LearnersListParams)
+	// LearnersGet 学習者のプロフィールを取得する
+	// (GET /learners/{learnerId})
+	LearnersGet(w http.ResponseWriter, r *http.Request, learnerId Uuid)
 	// MeGet ログイン中のユーザーを取得する
 	// (GET /me)
 	MeGet(w http.ResponseWriter, r *http.Request)
 	// MeUpdate ユーザーの表示名を変更する
 	// (PATCH /me)
 	MeUpdate(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/profile)
+	ProfileGet(w http.ResponseWriter, r *http.Request)
+	// ProfileUpdate 自分の学習目標と自己紹介を保存する
+	// (PUT /me/profile)
+	ProfileUpdate(w http.ResponseWriter, r *http.Request)
 
 	// (GET /me/study)
 	StudyGet(w http.ResponseWriter, r *http.Request)
@@ -516,6 +630,92 @@ func (siw *ServerInterfaceWrapper) CommentsUpdate(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GoalsList operation middleware
+func (siw *ServerInterfaceWrapper) GoalsList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GoalsList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LearnersList operation middleware
+func (siw *ServerInterfaceWrapper) LearnersList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LearnersListParams
+
+	// ------------- Required query parameter "goal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "goal", r.URL.Query(), &params.Goal, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "goal"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "goal", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LearnersList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LearnersGet operation middleware
+func (siw *ServerInterfaceWrapper) LearnersGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LearnersGet(w, r, learnerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MeGet operation middleware
 func (siw *ServerInterfaceWrapper) MeGet(w http.ResponseWriter, r *http.Request) {
 
@@ -535,6 +735,34 @@ func (siw *ServerInterfaceWrapper) MeUpdate(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MeUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProfileGet operation middleware
+func (siw *ServerInterfaceWrapper) ProfileGet(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProfileGet(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProfileUpdate operation middleware
+func (siw *ServerInterfaceWrapper) ProfileUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProfileUpdate(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1064,8 +1292,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/signup", wrapper.AuthSignup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsRemove)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/comments/{commentId}", wrapper.CommentsUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/goals", wrapper.GoalsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/learners", wrapper.LearnersList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/learners/{learnerId}", wrapper.LearnersGet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.MeGet)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me", wrapper.MeUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/profile", wrapper.ProfileGet)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/profile", wrapper.ProfileUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/study", wrapper.StudyGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/study/today", wrapper.StudyRecordToday)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts", wrapper.PostsList)
