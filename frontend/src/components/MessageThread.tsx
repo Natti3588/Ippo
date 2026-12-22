@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Counter } from "@/components/Counter";
@@ -88,7 +89,12 @@ export function MessageThread({ learnerId }: { learnerId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-primary wrap-anywhere">{state.partner.displayName} さんとの会話</h1>
+      <h1 className="text-2xl font-bold text-primary wrap-anywhere">
+        <Link href={`/learners/${state.partner.id}`} className="underline underline-offset-4">
+          {state.partner.displayName}
+        </Link>{" "}
+        さんとの会話
+      </h1>
 
       {thread.hasMore && (
         <div className="flex flex-col items-center gap-2">
