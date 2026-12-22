@@ -31,6 +31,19 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	return err
 }
 
+const getDisplayName = `-- name: GetDisplayName :one
+SELECT display_name
+FROM users
+WHERE id = ?
+`
+
+func (q *Queries) GetDisplayName(ctx context.Context, id []byte) (string, error) {
+	row := q.db.QueryRowContext(ctx, getDisplayName, id)
+	var display_name string
+	err := row.Scan(&display_name)
+	return display_name, err
+}
+
 const getUserBio = `-- name: GetUserBio :one
 SELECT bio
 FROM users

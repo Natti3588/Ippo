@@ -21,3 +21,8 @@ WHERE id = ?;
 UPDATE users
 SET bio = ?
 WHERE id = ?;
+
+-- name: GetDisplayName :one
+SELECT display_name
+FROM users
+WHERE id = ?;

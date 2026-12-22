@@ -18,6 +18,19 @@ type Comment struct {
 	UpdatedAt sql.NullTime
 }
 
+type Conversation struct {
+	ID         []byte
+	UserLowID  []byte
+	UserHighID []byte
+	CreatedAt  time.Time
+}
+
+type ConversationMember struct {
+	UserID            []byte
+	ConversationID    []byte
+	LastReadMessageID []byte
+}
+
 type LearningGoal struct {
 	ID           []byte
 	Slug         string
@@ -29,6 +42,14 @@ type Like struct {
 	PostID    []byte
 	AuthorID  []byte
 	CreatedAt time.Time
+}
+
+type Message struct {
+	ID             []byte
+	ConversationID []byte
+	SenderID       []byte
+	Body           string
+	CreatedAt      time.Time
 }
 
 type Post struct {
