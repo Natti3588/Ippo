@@ -77,7 +77,7 @@ func main() {
 	boardSvc := service.NewBoardService(boardRepo)
 	studySvc := service.NewStudyService(studyRepo, time.Now)
 	authSvc := service.NewAuthService(authRepo)
-	learnerSvc := service.NewLearnerService(learnerRepo)
+	learnerSvc := service.NewLearnerService(learnerRepo, studySvc)
 
 	bucket := os.Getenv("UPLOAD_BUCKET")
 	var uploadSvc *service.UploadService

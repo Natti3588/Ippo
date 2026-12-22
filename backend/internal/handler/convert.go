@@ -130,11 +130,16 @@ func toAPIComment(c domain.Comment, viewerID string) (api.Comment, error) {
 	}, nil
 }
 
-func toAPICurrentUser(u domain.User) api.CurrentUser {
+func toAPICurrentUser(u domain.User) (api.CurrentUser, error) {
+	id, err := uuid.Parse(u.Id)
+	if err != nil {
+		return api.CurrentUser{}, fmt.Errorf("利用者ID: %qの解析に失敗: %w", u.Id, err)
+	}
 	return api.CurrentUser{
+		Id:          id,
 		Email:       openapi_types.Email(u.Email),
 		DisplayName: u.DisplayName,
-	}
+	}, nil
 }
 
 func toAPILearningGoals(goals []domain.LearningGoal) []api.LearningGoal {
@@ -153,6 +158,40 @@ func toAPIMyProfile(p domain.MyProfile) api.MyProfile {
 		Goals: toAPILearningGoals(p.Goals),
 		Bio:   p.Bio,
 	}
+}
+
+func toAPILearnerPage(p domain.LearnerPage) (api.LearnerPage, error) {
+	items := make([]api.LearnerSummary, 0, len(p.Items))
+	for _, l := range p.Items {
+		id, err := uuid.Parse(l.Id)
+		if err != nil {
+			return api.LearnerPage{}, fmt.Errorf("学習者ID: %qの解析に失敗: %w", l.Id, err)
+		}
+		items = append(items, api.LearnerSummary{
+			Id:          id,
+			DisplayName: l.DisplayName,
+			Goals:       toAPILearningGoals(l.Goals),
+			BioPreview:  l.BioPreview,
+			Truncated:   l.Truncated,
+		})
+	}
+	return api.LearnerPage{Items: items, TotalPages: p.TotalPages}, nil
+}
+
+func toAPILearnerProfile(p domain.LearnerProfile, viewerID string) (api.LearnerProfile, error) {
+	id, err := uuid.Parse(p.Id)
+	if err != nil {
+		return api.LearnerProfile{}, fmt.Errorf("学習者ID: %qの解析に失敗: %w", p.Id, err)
+	}
+	return api.LearnerProfile{
+		Id:            id,
+		DisplayName:   p.DisplayName,
+		Goals:         toAPILearningGoals(p.Goals),
+		Bio:           p.Bio,
+		CurrentStreak: p.CurrentStreak,
+		TotalDays:     p.TotalDays,
+		IsMe:          viewerID != "" && p.Id == viewerID,
+	}, nil
 }
 
 func toAPIStudySummary(s domain.StudySummary) api.StudySummary {

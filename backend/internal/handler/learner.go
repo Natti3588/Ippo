@@ -85,3 +85,71 @@ func (h *LearnerHandler) ProfileUpdate(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
+
+func (h *LearnerHandler) LearnersList(w http.ResponseWriter, r *http.Request, params api.LearnersListParams) {
+	user, ok := userFrom(r.Context())
+	if !ok {
+		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
+		return
+	}
+
+	page := int32(1)
+	if params.Page != nil {
+		page = *params.Page
+	}
+
+	learners, err := h.svc.SearchLearners(r.Context(), user.Id, params.Goal, page)
+	if err != nil {
+		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "searchLearners")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
+		h.logger.ErrorContext(r.Context(), "ユーザー検索に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
+	apiPage, err := toAPILearnerPage(learners)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "学習者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(apiPage); err != nil {
+		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
+	}
+}
+
+func (h *LearnerHandler) LearnersGet(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
+	user, ok := userFrom(r.Context())
+	if !ok {
+		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
+		return
+	}
+
+	profile, err := h.svc.Profile(r.Context(), learnerID.String())
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "学習者が見つかりません")
+			return
+		}
+		h.logger.ErrorContext(r.Context(), "プロフィールの取得に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
+	apiProfile, err := toAPILearnerProfile(profile, user.Id)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "学習者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(apiProfile); err != nil {
+		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
+	}
+}

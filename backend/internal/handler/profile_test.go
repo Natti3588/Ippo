@@ -20,6 +20,7 @@ const (
 )
 
 type profileStore struct {
+	service.LearnerRepository
 	savedBy string
 	goalIDs []string
 	bio     string
@@ -41,9 +42,15 @@ func (s *profileStore) ReplaceMyProfile(_ context.Context, userID string, goalID
 	return nil
 }
 
+type fixedStudy struct{}
+
+func (fixedStudy) Summary(context.Context, string) (domain.StudySummary, error) {
+	return domain.StudySummary{CurrentStreak: 3, LongestStreak: 5, TotalDays: 10}, nil
+}
+
 func profileRouter(repo service.LearnerRepository) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
-	learner := NewLearnerHandler(service.NewLearnerService(repo), logger)
+	learner := NewLearnerHandler(service.NewLearnerService(repo, fixedStudy{}), logger)
 	return LimitBody(api.HandlerWithOptions(NewServer(nil, nil, nil, nil, learner), api.StdHTTPServerOptions{
 		BaseURL: "/api", ErrorHandlerFunc: ParamErrorHandler(logger),
 	}))

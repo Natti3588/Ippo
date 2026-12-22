@@ -45,10 +45,17 @@ func (h *AuthHandler) AuthSignup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	apiUser, err := toAPICurrentUser(user)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "利用者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
 	setSessionCookie(w, sess.ID, h.secureCookie)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(toAPICurrentUser(user)); err != nil {
+	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
@@ -72,9 +79,16 @@ func (h *AuthHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	apiUser, err := toAPICurrentUser(user)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "利用者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
 	setSessionCookie(w, sess.ID, h.secureCookie)
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPICurrentUser(user)); err != nil {
+	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
@@ -99,8 +113,15 @@ func (h *AuthHandler) MeGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	apiUser, err := toAPICurrentUser(user)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "利用者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPICurrentUser(user)); err != nil {
+	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
@@ -131,8 +152,15 @@ func (h *AuthHandler) MeUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	apiUser, err := toAPICurrentUser(updated)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "利用者の変換に失敗", "error", err)
+		writeInternalServerError(r.Context(), w, h.logger)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPICurrentUser(updated)); err != nil {
+	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
 		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
 	}
 }
