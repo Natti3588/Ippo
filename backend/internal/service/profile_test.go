@@ -11,6 +11,7 @@ import (
 )
 
 type fakeLearnerRepo struct {
+	LearnerRepository
 	listErr    error
 	replaceErr error
 
@@ -84,7 +85,7 @@ func TestUpdateMyProfile(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeLearnerRepo{listErr: tc.listErr, replaceErr: tc.replaceErr}
-			got, err := NewLearnerService(repo).UpdateMyProfile(t.Context(), "user-1", tc.goals, tc.bio)
+			got, err := NewLearnerService(repo, nil).UpdateMyProfile(t.Context(), "user-1", tc.goals, tc.bio)
 
 			if tc.wantDetail != "" {
 				invalid, ok := errors.AsType[*domain.InvalidInputError](err)
