@@ -1,19 +1,15 @@
 "use client";
 
 import { Pagination as AstryxPagination } from "@astryxdesign/core/Pagination";
-import type { SortOrder } from "@/lib/api";
 
 export function Pagination({
-  basePath,
-  sort,
   page,
   totalPages,
+  getPageHref,
 }: {
-  // 一覧の行き先。/topics/{slug} か /posts
-  basePath: string;
-  sort: SortOrder;
   page: number;
   totalPages: number;
+  getPageHref: (page: number) => string;
 }) {
   // 1ページしかなければ出さない。範囲外のページでは、最後のページへ戻れるように出す
   if (totalPages <= 1 && page <= 1) return null;
@@ -24,7 +20,7 @@ export function Pagination({
         page={page}
         totalPages={totalPages}
         onChange={() => {}}
-        getPageHref={(p) => `${basePath}?sort=${sort}&page=${p}`}
+        getPageHref={getPageHref}
       />
     </div>
   );
