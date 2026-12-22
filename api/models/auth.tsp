@@ -37,6 +37,9 @@ model LoginRequest {
 
 @doc("ログイン中のユーザーの情報")
 model CurrentUser {
+  @doc("ログイン中のユーザーの ID。 自分のプロフィールを開くときに使う")
+  id: uuid;
+
   @doc("ログインに使うメールアドレス")
   @format("email")
   email: string;

@@ -26,3 +26,28 @@ namespace Profile {
     | UnauthorizedProblem
     | InternalServerErrorProblem;
 }
+
+@route("/learners")
+namespace Learners {
+  @summary("学習目標で学習者を探す")
+  @doc("指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 知らない学習目標なら 400")
+  @get
+  @useAuth(SessionAuth)
+  op list(...SearchLearnersQuery):
+    | LearnerPage
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | InternalServerErrorProblem;
+
+  @summary("学習者のプロフィールを取得する")
+  @doc("自分のプロフィールも取得できる。 学習目標を1つも選んでいない学習者のプロフィールもある")
+  @route("{learnerId}")
+  @get
+  @useAuth(SessionAuth)
+  op get(@path learnerId: uuid):
+    | LearnerProfile
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | NotFoundProblem
+    | InternalServerErrorProblem;
+}

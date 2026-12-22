@@ -102,6 +102,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/learners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 学習目標で学習者を探す
+         * @description 指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 知らない学習目標なら 400
+         */
+        get: operations["Learners_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learners/{learnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 学習者のプロフィールを取得する
+         * @description 自分のプロフィールも取得できる。 学習目標を1つも選んでいない学習者のプロフィールもある
+         */
+        get: operations["Learners_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -375,6 +415,8 @@ export interface components {
         };
         /** @description ログイン中のユーザーの情報 */
         CurrentUser: {
+            /** @description ログイン中のユーザーの ID。 自分のプロフィールを開くときに使う */
+            id: components["schemas"]["uuid"];
             /**
              * Format: email
              * @description ログインに使うメールアドレス
@@ -382,6 +424,52 @@ export interface components {
             email: string;
             /** @description 投稿に使われる名前 */
             displayName: string;
+        };
+        /** @description ユーザー検索の結果の1ページ分 */
+        LearnerPage: {
+            /** @description 1ページに最大 10 人。 最後に学習記録を付けた日が新しい順に並ぶ。 いなければ空 */
+            items: components["schemas"]["LearnerSummary"][];
+            /**
+             * Format: int32
+             * @description 総ページ数。 1人もいなくても 1
+             */
+            totalPages: number;
+        };
+        /** @description 学習者のプロフィール */
+        LearnerProfile: {
+            /** @description 学習者の ID */
+            id: components["schemas"]["uuid"];
+            /** @description 表示名 */
+            displayName: string;
+            /** @description 選んだ学習目標。 `GET /goals` と同じ順に並ぶ。 選んでいなければ空 */
+            goals: components["schemas"]["LearningGoal"][];
+            /** @description 自己紹介。 書いていなければ空文字 */
+            bio: string;
+            /**
+             * Format: int32
+             * @description 連続学習日数。 今日まだ学習記録がなくても、昨日が学習日なら数は残る
+             */
+            currentStreak: number;
+            /**
+             * Format: int32
+             * @description 累計学習日数
+             */
+            totalDays: number;
+            /** @description 見ている学習者自身のプロフィールかどうか */
+            isMe: boolean;
+        };
+        /** @description ユーザー検索の一覧の1行 */
+        LearnerSummary: {
+            /** @description 学習者の ID */
+            id: components["schemas"]["uuid"];
+            /** @description 表示名 */
+            displayName: string;
+            /** @description その学習者が選んだ学習目標のすべて。 `GET /goals` と同じ順に並ぶ */
+            goals: components["schemas"]["LearningGoal"][];
+            /** @description 自己紹介の先頭 100 文字 */
+            bioPreview: string;
+            /** @description 自己紹介が 100 文字を超えるかどうか */
+            truncated: boolean;
         };
         /** @description 学習目標 */
         LearningGoal: {
@@ -622,6 +710,10 @@ export interface components {
         "ListPostsQuery.page": number;
         /** @description 投稿一覧の並び順 */
         "ListPostsQuery.sort": components["schemas"]["SortOrder"];
+        /** @description 探す学習目標の `slug` */
+        "SearchLearnersQuery.goal": string;
+        /** @description ページ番号。 1 から始まる。 範囲外なら items は空 */
+        "SearchLearnersQuery.page": number;
     };
     requestBodies: never;
     headers: never;
@@ -919,6 +1011,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LearningGoal"][];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Learners_list: {
+        parameters: {
+            query: {
+                /** @description 探す学習目標の `slug` */
+                goal: components["parameters"]["SearchLearnersQuery.goal"];
+                /** @description ページ番号。 1 から始まる。 範囲外なら items は空 */
+                page?: components["parameters"]["SearchLearnersQuery.page"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerPage"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Learners_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnerProfile"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description サーバーで問題が起きた */
