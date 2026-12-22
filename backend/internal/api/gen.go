@@ -15,6 +15,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for SendRestriction.
+const (
+	AwaitingReply SendRestriction = "awaitingReply"
+	Blocking      SendRestriction = "blocking"
+	Unavailable   SendRestriction = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the SendRestriction enum.
+func (e SendRestriction) Valid() bool {
+	switch e {
+	case AwaitingReply:
+		return true
+	case Blocking:
+		return true
+	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SortOrder.
 const (
 	Newest  SortOrder = "newest"
@@ -34,6 +55,15 @@ func (e SortOrder) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// BlockedLearner ブロックした学習者
+type BlockedLearner struct {
+	// DisplayName 表示名
+	DisplayName string `json:"displayName"`
+
+	// Id 学習者の ID
+	Id Uuid `json:"id"`
 }
 
 // Comment 掲示板の投稿に付いたコメント
@@ -68,6 +98,45 @@ type CommentPage struct {
 
 	// TotalPages 1ページ10件で数えた総ページ数。コメントが0件でも1
 	TotalPages int32 `json:"totalPages"`
+}
+
+// ConversationPartner 会話の相手
+type ConversationPartner struct {
+	// DisplayName 表示名
+	DisplayName string `json:"displayName"`
+
+	// Id 学習者の ID
+	Id Uuid `json:"id"`
+}
+
+// ConversationState 会話の状態。 相手と、いま送れるかどうかを表す
+type ConversationState struct {
+	// CanSend いまメッセージを送れるかどうか
+	CanSend bool `json:"canSend"`
+
+	// Partner 会話の相手
+	Partner ConversationPartner `json:"partner"`
+
+	// Restriction 送れない理由。 送れるときは返さない
+	Restriction *SendRestriction `json:"restriction,omitempty"`
+}
+
+// ConversationSummary 会話の一覧の1行
+type ConversationSummary struct {
+	// HasUnread 相手から届いた未読のメッセージがあるかどうか
+	HasUnread bool `json:"hasUnread"`
+
+	// LastMessagePreview 最後のメッセージの先頭 100 文字
+	LastMessagePreview string `json:"lastMessagePreview"`
+
+	// LastSentAt 最後のメッセージを送った時刻
+	LastSentAt time.Time `json:"lastSentAt"`
+
+	// Partner 会話の相手
+	Partner ConversationPartner `json:"partner"`
+
+	// Truncated 最後のメッセージが 100 文字を超えるかどうか
+	Truncated bool `json:"truncated"`
 }
 
 // CreateCommentRequest コメントの作成リクエスト
@@ -107,6 +176,9 @@ type LearnerPage struct {
 type LearnerProfile struct {
 	// Bio 自己紹介。 書いていなければ空文字
 	Bio string `json:"bio"`
+
+	// Blocking 見ている学習者が、この学習者をブロックしているかどうか
+	Blocking bool `json:"blocking"`
 
 	// CurrentStreak 連続学習日数。 今日まだ学習記録がなくても、昨日が学習日なら数は残る
 	CurrentStreak int32 `json:"currentStreak"`
@@ -161,6 +233,36 @@ type LoginRequest struct {
 
 	// Password ログインに使われるパスワード
 	Password string `json:"password"`
+}
+
+// MarkReadRequest どこまで読んだかの指定
+type MarkReadRequest struct {
+	// MessageId 画面に最後に表示したメッセージの ID
+	MessageId Uuid `json:"messageId"`
+}
+
+// Message 1通のメッセージ
+type Message struct {
+	// Body 本文
+	Body string `json:"body"`
+
+	// Id メッセージの ID
+	Id Uuid `json:"id"`
+
+	// IsMine 自分が送ったメッセージかどうか
+	IsMine bool `json:"isMine"`
+
+	// SentAt 送った時刻
+	SentAt time.Time `json:"sentAt"`
+}
+
+// MessagePage 1回で読むメッセージのまとまり
+type MessagePage struct {
+	// HasMore 読んだ向きに、まだメッセージがあるかどうか
+	HasMore bool `json:"hasMore"`
+
+	// Items 最大 50 通。 古い順に並ぶ。 なければ空
+	Items []Message `json:"items"`
 }
 
 // MyProfile 自分の学習目標と自己紹介
@@ -285,6 +387,15 @@ type RankingEntry struct {
 	WeeklyDays int32 `json:"weeklyDays"`
 }
 
+// SendMessageRequest メッセージの送信
+type SendMessageRequest struct {
+	// Body 本文。 前後の空白を除いて保存する
+	Body string `json:"body"`
+}
+
+// SendRestriction メッセージを送れない理由
+type SendRestriction string
+
 // SignUpRequest サインアップリクエスト
 type SignUpRequest struct {
 	// DisplayName サインアップに使う名前
@@ -323,6 +434,12 @@ type Topic struct {
 
 	// Slug URLに使う識別子
 	Slug string `json:"slug"`
+}
+
+// UnreadCount 未読がある会話の数
+type UnreadCount struct {
+	// Count 未読がある会話の数。 未読のメッセージの数ではない
+	Count int32 `json:"count"`
 }
 
 // UpdateCommentRequest コメントの編集。本文の条件は作成時と同じ
@@ -373,6 +490,12 @@ type WeeklyRanking struct {
 // Uuid defines model for uuid.
 type Uuid = openapi_types.UUID
 
+// ListMessagesQueryAfter defines model for ListMessagesQuery.after.
+type ListMessagesQueryAfter = Uuid
+
+// ListMessagesQueryBefore defines model for ListMessagesQuery.before.
+type ListMessagesQueryBefore = Uuid
+
 // ListPostsQueryPage defines model for ListPostsQuery.page.
 type ListPostsQueryPage = int32
 
@@ -392,6 +515,15 @@ type LearnersListParams struct {
 
 	// Page ページ番号。 1 から始まる。 範囲外なら items は空
 	Page *SearchLearnersQueryPage `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ConversationsListMessagesParams defines parameters for ConversationsListMessages.
+type ConversationsListMessagesParams struct {
+	// Before このメッセージより前を読む。 `after` と同時には付けられない
+	Before *ListMessagesQueryBefore `form:"before,omitempty" json:"before,omitempty"`
+
+	// After このメッセージより後を読む。 `before` と同時には付けられない
+	After *ListMessagesQueryAfter `form:"after,omitempty" json:"after,omitempty"`
 }
 
 // PostsListParams defines parameters for PostsList.
@@ -429,6 +561,12 @@ type CommentsUpdateJSONRequestBody = UpdateCommentRequest
 
 // MeUpdateJSONRequestBody defines body for MeUpdate for application/json ContentType.
 type MeUpdateJSONRequestBody = UpdateProfileRequest
+
+// ConversationsSendMessageJSONRequestBody defines body for ConversationsSendMessage for application/json ContentType.
+type ConversationsSendMessageJSONRequestBody = SendMessageRequest
+
+// ConversationsMarkReadJSONRequestBody defines body for ConversationsMarkRead for application/json ContentType.
+type ConversationsMarkReadJSONRequestBody = MarkReadRequest
 
 // ProfileUpdateJSONRequestBody defines body for ProfileUpdate for application/json ContentType.
 type ProfileUpdateJSONRequestBody = UpdateMyProfileRequest
@@ -474,6 +612,33 @@ type ServerInterface interface {
 	// MeUpdate ユーザーの表示名を変更する
 	// (PATCH /me)
 	MeUpdate(w http.ResponseWriter, r *http.Request)
+	// BlocksList ブロックした学習者の一覧を取得する
+	// (GET /me/blocks)
+	BlocksList(w http.ResponseWriter, r *http.Request)
+	// BlocksRemove 学習者のブロックを解除する
+	// (DELETE /me/blocks/{learnerId})
+	BlocksRemove(w http.ResponseWriter, r *http.Request, learnerId Uuid)
+	// BlocksAdd 学習者をブロックする
+	// (PUT /me/blocks/{learnerId})
+	BlocksAdd(w http.ResponseWriter, r *http.Request, learnerId Uuid)
+	// ConversationsList 自分の会話の一覧を取得する
+	// (GET /me/conversations)
+	ConversationsList(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/conversations/unread-count)
+	ConversationsUnreadCount(w http.ResponseWriter, r *http.Request)
+	// ConversationsGet 会話の状態を取得する
+	// (GET /me/conversations/{learnerId})
+	ConversationsGet(w http.ResponseWriter, r *http.Request, learnerId Uuid)
+	// ConversationsListMessages 会話のメッセージを取得する
+	// (GET /me/conversations/{learnerId}/messages)
+	ConversationsListMessages(w http.ResponseWriter, r *http.Request, learnerId Uuid, params ConversationsListMessagesParams)
+	// ConversationsSendMessage メッセージを送る
+	// (POST /me/conversations/{learnerId}/messages)
+	ConversationsSendMessage(w http.ResponseWriter, r *http.Request, learnerId Uuid)
+	// ConversationsMarkRead 指定したメッセージまで読んだことにする
+	// (PUT /me/conversations/{learnerId}/read)
+	ConversationsMarkRead(w http.ResponseWriter, r *http.Request, learnerId Uuid)
 
 	// (GET /me/profile)
 	ProfileGet(w http.ResponseWriter, r *http.Request)
@@ -735,6 +900,233 @@ func (siw *ServerInterfaceWrapper) MeUpdate(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MeUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlocksList operation middleware
+func (siw *ServerInterfaceWrapper) BlocksList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlocksList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlocksRemove operation middleware
+func (siw *ServerInterfaceWrapper) BlocksRemove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlocksRemove(w, r, learnerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlocksAdd operation middleware
+func (siw *ServerInterfaceWrapper) BlocksAdd(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlocksAdd(w, r, learnerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsList operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsList(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsList(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsUnreadCount operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsUnreadCount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsUnreadCount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsGet operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsGet(w, r, learnerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsListMessages operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsListMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConversationsListMessagesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsListMessages(w, r, learnerId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsSendMessage operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsSendMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsSendMessage(w, r, learnerId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConversationsMarkRead operation middleware
+func (siw *ServerInterfaceWrapper) ConversationsMarkRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "learnerId" -------------
+	var learnerId Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "learnerId", r.PathValue("learnerId"), &learnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "learnerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConversationsMarkRead(w, r, learnerId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1297,6 +1689,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/learners/{learnerId}", wrapper.LearnersGet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.MeGet)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me", wrapper.MeUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/blocks", wrapper.BlocksList)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/blocks/{learnerId}", wrapper.BlocksRemove)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/blocks/{learnerId}", wrapper.BlocksAdd)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/conversations", wrapper.ConversationsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/conversations/unread-count", wrapper.ConversationsUnreadCount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/conversations/{learnerId}", wrapper.ConversationsGet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/conversations/{learnerId}/messages", wrapper.ConversationsListMessages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/conversations/{learnerId}/messages", wrapper.ConversationsSendMessage)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/conversations/{learnerId}/read", wrapper.ConversationsMarkRead)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/profile", wrapper.ProfileGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/profile", wrapper.ProfileUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/study", wrapper.StudyGet)

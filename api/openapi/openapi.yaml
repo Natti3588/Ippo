@@ -369,6 +369,354 @@ paths:
               $ref: '#/components/schemas/UpdateProfileRequest'
       security:
         - SessionAuth: []
+  /me/blocks:
+    get:
+      operationId: Blocks_list
+      summary: ブロックした学習者の一覧を取得する
+      description: ブロックしたのが新しい順に並べる。 いなければ空
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlockedLearner'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /me/blocks/{learnerId}:
+    put:
+      operationId: Blocks_add
+      summary: 学習者をブロックする
+      description: すでにブロックしていても 204。 自分を指定すると 400
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+    delete:
+      operationId: Blocks_remove
+      summary: 学習者のブロックを解除する
+      description: ブロックしていなくても 204
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /me/conversations:
+    get:
+      operationId: Conversations_list
+      summary: 自分の会話の一覧を取得する
+      description: 最後のメッセージが新しい会話から順に並べる。 1通もなければ空
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationSummary'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /me/conversations/unread-count:
+    get:
+      operationId: Conversations_unreadCount
+      description: 未読がある会話の数を取得する
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /me/conversations/{learnerId}:
+    get:
+      operationId: Conversations_get
+      summary: 会話の状態を取得する
+      description: まだ1通もない相手でも取得できる。 自分を指定すると 400
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationState'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+  /me/conversations/{learnerId}/messages:
+    get:
+      operationId: Conversations_listMessages
+      summary: 会話のメッセージを取得する
+      description: '`before` も `after` も付けなければ、最新の 50 通を返す。 両方付けると 400'
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+        - $ref: '#/components/parameters/ListMessagesQuery.before'
+        - $ref: '#/components/parameters/ListMessagesQuery.after'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+        - SessionAuth: []
+    post:
+      operationId: Conversations_sendMessage
+      summary: メッセージを送る
+      description: 送れない状態のときは 403。 最初の1通で会話ができる
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: 権限が無い
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      security:
+        - SessionAuth: []
+  /me/conversations/{learnerId}/read:
+    put:
+      operationId: Conversations_markRead
+      summary: 指定したメッセージまで読んだことにする
+      description: すでに読んだところより前のメッセージを指定したときは何も変えない
+      parameters:
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: 入力が不正
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: 対象が存在しない
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: サーバーで問題が起きた
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReadRequest'
+      security:
+        - SessionAuth: []
   /me/profile:
     get:
       operationId: Profile_get
@@ -1008,6 +1356,22 @@ paths:
         - SessionAuth: []
 components:
   parameters:
+    ListMessagesQuery.after:
+      name: after
+      in: query
+      required: false
+      description: このメッセージより後を読む。 `before` と同時には付けられない
+      schema:
+        $ref: '#/components/schemas/uuid'
+      explode: false
+    ListMessagesQuery.before:
+      name: before
+      in: query
+      required: false
+      description: このメッセージより前を読む。 `after` と同時には付けられない
+      schema:
+        $ref: '#/components/schemas/uuid'
+      explode: false
     ListPostsQuery.page:
       name: page
       in: query
@@ -1049,6 +1413,20 @@ components:
         default: 1
       explode: false
   schemas:
+    BlockedLearner:
+      type: object
+      required:
+        - id
+        - displayName
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: 学習者の ID
+        displayName:
+          type: string
+          description: 表示名
+      description: ブロックした学習者
     Comment:
       type: object
       required:
@@ -1109,6 +1487,65 @@ components:
           minimum: 1
           description: 1ページ10件で数えた総ページ数。コメントが0件でも1
       description: 投稿に付いたコメントの1ページ分
+    ConversationPartner:
+      type: object
+      required:
+        - id
+        - displayName
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: 学習者の ID
+        displayName:
+          type: string
+          description: 表示名
+      description: 会話の相手
+    ConversationState:
+      type: object
+      required:
+        - partner
+        - canSend
+      properties:
+        partner:
+          allOf:
+            - $ref: '#/components/schemas/ConversationPartner'
+          description: 会話の相手
+        canSend:
+          type: boolean
+          description: いまメッセージを送れるかどうか
+        restriction:
+          allOf:
+            - $ref: '#/components/schemas/SendRestriction'
+          description: 送れない理由。 送れるときは返さない
+      description: 会話の状態。 相手と、いま送れるかどうかを表す
+    ConversationSummary:
+      type: object
+      required:
+        - partner
+        - lastMessagePreview
+        - truncated
+        - lastSentAt
+        - hasUnread
+      properties:
+        partner:
+          allOf:
+            - $ref: '#/components/schemas/ConversationPartner'
+          description: 会話の相手
+        lastMessagePreview:
+          type: string
+          description: 最後のメッセージの先頭 100 文字
+        truncated:
+          type: boolean
+          description: 最後のメッセージが 100 文字を超えるかどうか
+        lastSentAt:
+          type: string
+          format: date-time
+          description: 最後のメッセージを送った時刻
+        hasUnread:
+          type: boolean
+          description: 相手から届いた未読のメッセージがあるかどうか
+      description: 会話の一覧の1行
     CreateCommentRequest:
       type: object
       required:
@@ -1182,6 +1619,7 @@ components:
         - currentStreak
         - totalDays
         - isMe
+        - blocking
       properties:
         id:
           allOf:
@@ -1211,6 +1649,9 @@ components:
         isMe:
           type: boolean
           description: 見ている学習者自身のプロフィールかどうか
+        blocking:
+          type: boolean
+          description: 見ている学習者が、この学習者をブロックしているかどうか
       description: 学習者のプロフィール
     LearnerSummary:
       type: object
@@ -1267,6 +1708,55 @@ components:
           type: string
           description: ログインに使われるパスワード
       description: ログインリクエスト
+    MarkReadRequest:
+      type: object
+      required:
+        - messageId
+      properties:
+        messageId:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: 画面に最後に表示したメッセージの ID
+      description: どこまで読んだかの指定
+    Message:
+      type: object
+      required:
+        - id
+        - body
+        - sentAt
+        - isMine
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: メッセージの ID
+        body:
+          type: string
+          description: 本文
+        sentAt:
+          type: string
+          format: date-time
+          description: 送った時刻
+        isMine:
+          type: boolean
+          description: 自分が送ったメッセージかどうか
+      description: 1通のメッセージ
+    MessagePage:
+      type: object
+      required:
+        - items
+        - hasMore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+          maxItems: 50
+          description: 最大 50 通。 古い順に並ぶ。 なければ空
+        hasMore:
+          type: boolean
+          description: 読んだ向きに、まだメッセージがあるかどうか
+      description: 1回で読むメッセージのまとまり
     MyProfile:
       type: object
       required:
@@ -1463,6 +1953,24 @@ components:
           type: boolean
           description: 見ている本人の行かどうか。 未ログインなら false
       description: ランキングの1行
+    SendMessageRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 本文。 前後の空白を除いて保存する
+      description: メッセージの送信
+    SendRestriction:
+      type: string
+      enum:
+        - awaitingReply
+        - blocking
+        - unavailable
+      description: メッセージを送れない理由
     SignUpRequest:
       type: object
       required:
@@ -1532,6 +2040,17 @@ components:
           type: string
           description: 表示名
       description: 投稿を分類するカテゴリ
+    UnreadCount:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          format: int32
+          minimum: 0
+          description: 未読がある会話の数。 未読のメッセージの数ではない
+      description: 未読がある会話の数
     UpdateCommentRequest:
       type: object
       required:
