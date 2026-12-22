@@ -36,6 +36,8 @@ export type Post = Schemas["Post"];
 export type Comment = Schemas["Comment"];
 export type CommentPage = Schemas["CommentPage"];
 export type CurrentUser = Schemas["CurrentUser"];
+export type LearningGoal = Schemas["LearningGoal"];
+export type MyProfile = Schemas["MyProfile"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
 export type WeeklyRanking = Schemas["WeeklyRanking"];
@@ -78,6 +80,19 @@ export const api = {
     request<CurrentUser>("/me", {
       method: "PATCH",
       body: JSON.stringify({ displayName }),
+    }),
+
+  // --- 学習目標と自己紹介 ---
+
+  goals: () => request<LearningGoal[]>("/goals"),
+
+  myProfile: () => request<MyProfile>("/me/profile"),
+
+  // goals には選んだ目標の slug をすべて渡す。渡さなかった目標は外れる
+  updateMyProfile: (goals: string[], bio: string) =>
+    request<MyProfile>("/me/profile", {
+      method: "PUT",
+      body: JSON.stringify({ goals, bio }),
     }),
 
   // --- 掲示板 ---
