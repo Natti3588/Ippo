@@ -80,6 +80,12 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-14 md:px-5">
       <h1 className="pt-10 pb-2 text-2xl font-bold text-primary">設定</h1>
+      <Link
+        href={`/learners/${user.id}`}
+        className="mb-6 inline-block text-primary underline underline-offset-4"
+      >
+        自分のプロフィールを見る
+      </Link>
 
       {failure && (
         <div role="alert" className="mb-6 border-l-4 border-error bg-surface p-3.5">

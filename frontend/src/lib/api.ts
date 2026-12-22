@@ -38,6 +38,9 @@ export type CommentPage = Schemas["CommentPage"];
 export type CurrentUser = Schemas["CurrentUser"];
 export type LearningGoal = Schemas["LearningGoal"];
 export type MyProfile = Schemas["MyProfile"];
+export type LearnerSummary = Schemas["LearnerSummary"];
+export type LearnerPage = Schemas["LearnerPage"];
+export type LearnerProfile = Schemas["LearnerProfile"];
 export type UploadedImage = Schemas["UploadedImage"];
 export type StudySummary = Schemas["StudySummary"];
 export type WeeklyRanking = Schemas["WeeklyRanking"];
@@ -94,6 +97,14 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ goals, bio }),
     }),
+
+  // --- ユーザー検索とプロフィール ---
+
+  learners: (goal: string, page: number) =>
+    request<LearnerPage>(`/learners?goal=${encodeURIComponent(goal)}&page=${page}`),
+
+  learner: (learnerId: string) =>
+    request<LearnerProfile>(`/learners/${encodeURIComponent(learnerId)}`),
 
   // --- 掲示板 ---
 
