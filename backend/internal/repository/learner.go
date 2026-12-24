@@ -174,10 +174,14 @@ func (r *LearnerRepository) ListLearnersByGoal(ctx context.Context, goalID, view
 
 // FindLearner は学習者のプロフィールを返す。
 // 連続学習日数と累計学習日数は学習日から求める値なので、ここでは入れない。
-func (r *LearnerRepository) FindLearner(ctx context.Context, learnerID string) (domain.LearnerProfile, error) {
+func (r *LearnerRepository) FindLearner(ctx context.Context, learnerID, viewerID string) (domain.LearnerProfile, error) {
 	lid, err := toBinaryUUID(learnerID)
 	if err != nil {
 		return domain.LearnerProfile{}, fmt.Errorf("学習者IDが不正: %w", err)
+	}
+	vid, err := toBinaryUUID(viewerID)
+	if err != nil {
+		return domain.LearnerProfile{}, fmt.Errorf("利用者IDが不正: %w", err)
 	}
 
 	row, err := r.q.GetLearner(ctx, lid)
@@ -197,5 +201,12 @@ func (r *LearnerRepository) FindLearner(ctx context.Context, learnerID string) (
 		return domain.LearnerProfile{}, err
 	}
 
-	return domain.LearnerProfile{Id: learnerID, DisplayName: row.DisplayName, Goals: goals, Bio: row.Bio}, nil
+	blocking, err := r.q.IsBlocking(ctx, sqlcgen.IsBlockingParams{BlockerID: vid, BlockedID: lid})
+	if err != nil {
+		return domain.LearnerProfile{}, err
+	}
+
+	return domain.LearnerProfile{
+		Id: learnerID, DisplayName: row.DisplayName, Goals: goals, Bio: row.Bio, Blocking: blocking,
+	}, nil
 }

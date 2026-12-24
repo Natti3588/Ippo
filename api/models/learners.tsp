@@ -96,4 +96,7 @@ model LearnerProfile {
 
   @doc("見ている学習者自身のプロフィールかどうか")
   isMe: boolean;
+
+  @doc("見ている学習者が、この学習者をブロックしているかどうか")
+  blocking: boolean;
 }

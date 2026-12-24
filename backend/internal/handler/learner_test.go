@@ -22,6 +22,7 @@ const (
 
 type learnerStore struct {
 	profileStore
+	blocking bool
 }
 
 func (s *learnerStore) CountLearnersByGoal(context.Context, string, string) (int64, error) {
@@ -35,8 +36,8 @@ func (s *learnerStore) ListLearnersByGoal(context.Context, string, string, int32
 	}}, nil
 }
 
-func (s *learnerStore) FindLearner(_ context.Context, id string) (domain.LearnerProfile, error) {
-	profile := domain.LearnerProfile{Id: id, DisplayName: "ねこ", Bio: "毎朝30分"}
+func (s *learnerStore) FindLearner(_ context.Context, id, _ string) (domain.LearnerProfile, error) {
+	profile := domain.LearnerProfile{Id: id, DisplayName: "ねこ", Bio: "毎朝30分", Blocking: s.blocking}
 	switch id {
 	case missingID:
 		return domain.LearnerProfile{}, domain.ErrNotFound

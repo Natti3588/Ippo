@@ -42,7 +42,7 @@ func TestUploadsCreate(t *testing.T) {
 		HTTPClient: client, RetryMaxAttempts: 1,
 	}, "test-uploads")
 	uploads := NewUploadHandler(service.NewUploadService(store), slog.New(slog.DiscardHandler))
-	server := NewServer(nil, nil, uploads, nil, nil)
+	server := NewServer(nil, nil, uploads, nil, nil, nil)
 	router := LimitBody(api.HandlerWithOptions(server, api.StdHTTPServerOptions{BaseURL: "/api"}))
 
 	var b bytes.Buffer

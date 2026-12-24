@@ -21,6 +21,8 @@ type fakeSearchRepo struct {
 
 	counted bool
 	listed  []listCall
+	// found は FindLearner に渡された ID を、渡された順に持つ。
+	found [2]string
 }
 
 func (f *fakeSearchRepo) CountLearnersByGoal(context.Context, string, string) (int64, error) {
@@ -33,7 +35,8 @@ func (f *fakeSearchRepo) ListLearnersByGoal(_ context.Context, goalID, viewerID 
 	return []domain.LearnerSummary{{Id: "learner-1"}}, nil
 }
 
-func (f *fakeSearchRepo) FindLearner(_ context.Context, learnerID string) (domain.LearnerProfile, error) {
+func (f *fakeSearchRepo) FindLearner(_ context.Context, learnerID, viewerID string) (domain.LearnerProfile, error) {
+	f.found = [2]string{learnerID, viewerID}
 	if f.findErr != nil {
 		return domain.LearnerProfile{}, f.findErr
 	}
@@ -125,7 +128,7 @@ func TestLearnerProfile(t *testing.T) {
 	t.Run("いない学習者", func(t *testing.T) {
 		study := &fakeSummarizer{}
 		repo := &fakeSearchRepo{findErr: domain.ErrNotFound}
-		_, err := NewLearnerService(repo, study).Profile(t.Context(), "learner-1")
+		_, err := NewLearnerService(repo, study).Profile(t.Context(), "viewer", "learner-1")
 		if !errors.Is(err, domain.ErrNotFound) {
 			t.Fatalf("err = %v, want %v", err, domain.ErrNotFound)
 		}
@@ -136,18 +139,22 @@ func TestLearnerProfile(t *testing.T) {
 
 	t.Run("学習の記録の値を入れる", func(t *testing.T) {
 		study := &fakeSummarizer{summary: domain.StudySummary{CurrentStreak: 3, LongestStreak: 5, TotalDays: 10}}
-		got, err := NewLearnerService(&fakeSearchRepo{}, study).Profile(t.Context(), "learner-1")
+		repo := &fakeSearchRepo{}
+		got, err := NewLearnerService(repo, study).Profile(t.Context(), "viewer", "learner-1")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if study.gotID != "learner-1" || got.Id != "learner-1" || got.Bio != "よろしく" || got.CurrentStreak != 3 || got.TotalDays != 10 {
 			t.Fatalf("Summary に渡した ID = %q, プロフィール = %+v", study.gotID, got)
 		}
+		if want := [2]string{"learner-1", "viewer"}; repo.found != want {
+			t.Fatalf("FindLearner に渡した ID = %v, want %v", repo.found, want)
+		}
 	})
 
 	t.Run("学習の記録を読めない", func(t *testing.T) {
 		errDB := errors.New("db down")
-		_, err := NewLearnerService(&fakeSearchRepo{}, &fakeSummarizer{err: errDB}).Profile(t.Context(), "learner-1")
+		_, err := NewLearnerService(&fakeSearchRepo{}, &fakeSummarizer{err: errDB}).Profile(t.Context(), "viewer", "learner-1")
 		if !errors.Is(err, errDB) {
 			t.Fatalf("err = %v, want %v", err, errDB)
 		}

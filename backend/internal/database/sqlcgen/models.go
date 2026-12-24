@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+type Block struct {
+	BlockerID []byte
+	BlockedID []byte
+	CreatedAt time.Time
+}
+
 type Comment struct {
 	ID        []byte
 	PostID    []byte
@@ -16,6 +22,19 @@ type Comment struct {
 	Body      string
 	CreatedAt time.Time
 	UpdatedAt sql.NullTime
+}
+
+type Conversation struct {
+	ID         []byte
+	UserLowID  []byte
+	UserHighID []byte
+	CreatedAt  time.Time
+}
+
+type ConversationMember struct {
+	UserID            []byte
+	ConversationID    []byte
+	LastReadMessageID []byte
 }
 
 type LearningGoal struct {
@@ -29,6 +48,14 @@ type Like struct {
 	PostID    []byte
 	AuthorID  []byte
 	CreatedAt time.Time
+}
+
+type Message struct {
+	ID             []byte
+	ConversationID []byte
+	SenderID       []byte
+	Body           string
+	CreatedAt      time.Time
 }
 
 type Post struct {

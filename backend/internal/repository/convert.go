@@ -64,6 +64,32 @@ func toDomainLearnerSummary(r sqlcgen.ListLearnersByGoalRow, goals []domain.Lear
 	}, nil
 }
 
+func toDomainConversationSummary(r sqlcgen.ListConversationsRow) (domain.ConversationSummary, error) {
+	id, err := uuid.FromBytes(r.LearnerID)
+	if err != nil {
+		return domain.ConversationSummary{}, fmt.Errorf("学習者IDの変換に失敗: %w", err)
+	}
+	return domain.ConversationSummary{
+		Partner:            domain.ConversationPartner{Id: id.String(), DisplayName: r.DisplayName},
+		LastMessagePreview: r.BodyPreview,
+		Truncated:          int(r.BodyLength) > utf8.RuneCountInString(r.BodyPreview),
+		LastSentAt:         r.LastSentAt,
+		HasUnread:          r.HasUnread,
+	}, nil
+}
+
+func toDomainMessage(m sqlcgen.Message) (domain.Message, error) {
+	id, err := uuid.FromBytes(m.ID)
+	if err != nil {
+		return domain.Message{}, fmt.Errorf("メッセージIDの変換に失敗: %w", err)
+	}
+	sender, err := uuid.FromBytes(m.SenderID)
+	if err != nil {
+		return domain.Message{}, fmt.Errorf("送信者IDの変換に失敗: %w", err)
+	}
+	return domain.Message{Id: id.String(), SenderID: sender.String(), Body: m.Body, SentAt: m.CreatedAt}, nil
+}
+
 // toBinaryUUID はドメインの文字列 ID を BINARY(16) 用のバイト列にする。
 func toBinaryUUID(s string) ([]byte, error) {
 	parsed, err := uuid.Parse(s)

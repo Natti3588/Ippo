@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ApiError } from "@/lib/problem";
+import { BlockedLearners } from "@/components/BlockedLearners";
 import { ProfileForm } from "@/components/ProfileForm";
 
 type FormValues = {
@@ -156,6 +157,8 @@ export default function SettingsPage() {
       </section>
 
       <ProfileForm />
+
+      <BlockedLearners />
 
       <section className="border-t border-b border-border py-6">
         <h2 className="mb-4 text-xl font-bold text-primary">ログアウト</h2>

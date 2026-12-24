@@ -1,19 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import useSWR from "swr";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { GoalTags } from "@/components/GoalTags";
-import { api } from "@/lib/api";
+import { api, type LearnerProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { withNext } from "@/lib/next-path";
 import { ApiError } from "@/lib/problem";
+import { showToast } from "@/lib/toast";
 
 export default function LearnerProfilePage() {
   const { learnerId } = useParams<{ learnerId: string }>();
   const { user } = useAuth();
-  const { data: learner, error } = useSWR(
+  const { data: learner, error, mutate } = useSWR(
     user ? ["learner", user.id, learnerId] : null,
     () => api.learner(learnerId),
   );
@@ -58,6 +63,8 @@ export default function LearnerProfilePage() {
             )}
           </div>
 
+          {!learner.isMe && <Actions learner={learner} onBlocked={() => mutate()} />}
+
           <dl className="flex flex-wrap gap-x-10 gap-y-3 border-y border-border py-5">
             <div>
               <dt className="text-sm text-secondary">連続学習日数</dt>
@@ -80,5 +87,57 @@ export default function LearnerProfilePage() {
         </div>
       </Card>
     </main>
+  );
+}
+
+function Actions({ learner, onBlocked }: { learner: LearnerProfile; onBlocked: () => Promise<unknown> }) {
+  const { setUser } = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  async function block() {
+    setFailure(null);
+    setBlocking(true);
+    try {
+      await api.block(learner.id);
+      await onBlocked();
+      showToast("ブロックしました");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) void setUser(null);
+      setFailure(err instanceof ApiError ? err.detail : "通信に失敗しました");
+    } finally {
+      setBlocking(false);
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button label="メッセージを送る" href={`/messages/${learner.id}`} variant="primary" />
+        {learner.blocking ? (
+          <>
+            <Badge label="ブロック中" variant="neutral" />
+            <Link href="/settings#blocked-learners" className="text-sm text-primary underline underline-offset-4">
+              解除は設定画面からできます
+            </Link>
+          </>
+        ) : (
+          <Button label="ブロック" variant="secondary" onClick={() => setConfirming(true)} />
+        )}
+      </div>
+      {failure && <p role="alert" className="text-sm text-error">{failure}</p>}
+      <AlertDialog
+        isOpen={confirming}
+        onOpenChange={(open) => !open && !blocking && setConfirming(false)}
+        title={`${learner.displayName} さんをブロックしますか？`}
+        description="お互いにメッセージを送れなくなります。解除は設定画面からできます。"
+        actionLabel="ブロックする"
+        actionVariant="destructive"
+        isActionLoading={blocking}
+        onAction={block}
+      />
+    </div>
   );
 }

@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Icon } from "@astryxdesign/core/Icon";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useUnreadCount } from "@/lib/messages";
 import { BOARD_HREF } from "@/lib/topics";
 
 export function Header() {
   const { user, setUser } = useAuth();
+  const unread = useUnreadCount();
+  const menuLabel = unread ? `メニュー、未読のある会話 ${unread}件` : "メニュー";
   const router = useRouter();
 
   // トピックの画面から投稿するときは、そのトピックを選んだ状態で投稿の画面を開く
@@ -44,9 +48,15 @@ export function Header() {
               学習の記録
             </Link>
             {user && (
-              <Link href="/learners" className="text-secondary hover:text-primary">
-                ユーザー検索
-              </Link>
+              <>
+                <Link href="/learners" className="text-secondary hover:text-primary">
+                  ユーザー検索
+                </Link>
+                <Link href="/messages" className="flex items-center gap-1.5 text-secondary hover:text-primary">
+                  メッセージ
+                  <UnreadBadge count={unread} />
+                </Link>
+              </>
             )}
           </nav>
         </div>
@@ -55,25 +65,34 @@ export function Header() {
         {user === undefined ? null : user ? (
           <div className="flex items-center gap-2">
             <Button label="投稿する" href={newPostHref} variant="primary" />
-            <DropdownMenu
-              presentation="adaptive"
-              hasChevron={false}
-              button={{ label: "メニュー", icon: <Icon icon="menu" />, isIconOnly: true, variant: "ghost" }}
-              header={
-                <div className="px-3 py-2">
-                  <p className="text-sm text-secondary">ログイン中</p>
-                  <p className="font-bold wrap-anywhere">{user.displayName} さん</p>
-                </div>
-              }
-              items={[
-                { label: "掲示板", href: BOARD_HREF },
-                { label: "学習の記録", href: "/study" },
-                { label: "ユーザー検索", href: "/learners" },
-                { label: "設定", href: "/settings" },
-                { type: "divider" },
-                { label: "ログアウト", onClick: logout },
-              ]}
-            />
+            <div className="relative">
+              <DropdownMenu
+                presentation="adaptive"
+                hasChevron={false}
+                button={{ label: menuLabel, icon: <Icon icon="menu" />, isIconOnly: true, variant: "ghost" }}
+                header={
+                  <div className="px-3 py-2">
+                    <p className="text-sm text-secondary">ログイン中</p>
+                    <p className="font-bold wrap-anywhere">{user.displayName} さん</p>
+                  </div>
+                }
+                items={[
+                  { label: "掲示板", href: BOARD_HREF },
+                  { label: "学習の記録", href: "/study" },
+                  { label: "ユーザー検索", href: "/learners" },
+                  { label: "メッセージ", href: "/messages", endContent: <UnreadBadge count={unread} /> },
+                  { label: "設定", href: "/settings" },
+                  { type: "divider" },
+                  { label: "ログアウト", onClick: logout },
+                ]}
+              />
+              {/* スマホではメニューを開くまで「メッセージ」が見えないので、ボタンにも数を出す */}
+              {!!unread && (
+                <span aria-hidden className="pointer-events-none absolute -top-1.5 -right-2 md:hidden">
+                  <Badge label={unread} variant="info" />
+                </span>
+              )}
+            </div>
           </div>
         ) : (
           <div className="flex items-center gap-2">
@@ -83,5 +102,15 @@ export function Header() {
         )}
       </div>
     </header>
+  );
+}
+
+function UnreadBadge({ count }: { count: number | undefined }) {
+  if (!count) return null;
+  return (
+    <>
+      <Badge label={count} variant="info" aria-hidden />
+      <span className="sr-only">未読のある会話 {count}件</span>
+    </>
   );
 }

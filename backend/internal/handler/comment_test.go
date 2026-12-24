@@ -71,7 +71,7 @@ func (s *commentStore) DeleteComment(context.Context, string, string) error {
 func commentRouter(repo service.BoardRepository) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
 	board := NewBoardHandler(service.NewBoardService(repo), logger)
-	return LimitBody(api.HandlerWithOptions(NewServer(board, nil, nil, nil, nil), api.StdHTTPServerOptions{
+	return LimitBody(api.HandlerWithOptions(NewServer(board, nil, nil, nil, nil, nil), api.StdHTTPServerOptions{
 		BaseURL: "/api", ErrorHandlerFunc: ParamErrorHandler(logger),
 	}))
 }

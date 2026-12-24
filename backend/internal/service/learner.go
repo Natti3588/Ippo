@@ -17,7 +17,7 @@ type LearnerRepository interface {
 	ReplaceMyProfile(ctx context.Context, userID string, goalIDs []string, bio string) error
 	CountLearnersByGoal(ctx context.Context, goalID, viewerID string) (int64, error)
 	ListLearnersByGoal(ctx context.Context, goalID, viewerID string, limit, offset int32) ([]domain.LearnerSummary, error)
-	FindLearner(ctx context.Context, learnerID string) (domain.LearnerProfile, error)
+	FindLearner(ctx context.Context, learnerID, viewerID string) (domain.LearnerProfile, error)
 }
 
 // StudySummarizer は学習者の学習の記録をまとめて返す。*StudyService が満たす。
@@ -117,8 +117,8 @@ func (s *LearnerService) SearchLearners(ctx context.Context, viewerID, goalSlug 
 }
 
 // Profile は学習者のプロフィールに、連続学習日数と累計学習日数を入れて返す。
-func (s *LearnerService) Profile(ctx context.Context, learnerID string) (domain.LearnerProfile, error) {
-	profile, err := s.repo.FindLearner(ctx, learnerID)
+func (s *LearnerService) Profile(ctx context.Context, viewerID, learnerID string) (domain.LearnerProfile, error) {
+	profile, err := s.repo.FindLearner(ctx, learnerID, viewerID)
 	if err != nil {
 		return domain.LearnerProfile{}, err
 	}

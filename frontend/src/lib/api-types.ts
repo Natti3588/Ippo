@@ -160,6 +160,151 @@ export interface paths {
         patch: operations["Me_update"];
         trace?: never;
     };
+    "/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ブロックした学習者の一覧を取得する
+         * @description ブロックしたのが新しい順に並べる。 いなければ空
+         */
+        get: operations["Blocks_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/blocks/{learnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 学習者をブロックする
+         * @description すでにブロックしていても 204。 自分を指定すると 400
+         */
+        put: operations["Blocks_add"];
+        post?: never;
+        /**
+         * 学習者のブロックを解除する
+         * @description ブロックしていなくても 204
+         */
+        delete: operations["Blocks_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 自分の会話の一覧を取得する
+         * @description 最後のメッセージが新しい会話から順に並べる。 1通もなければ空
+         */
+        get: operations["Conversations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 未読がある会話の数を取得する */
+        get: operations["Conversations_unreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/{learnerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 会話の状態を取得する
+         * @description まだ1通もない相手でも取得できる。 自分を指定すると 400
+         */
+        get: operations["Conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/{learnerId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 会話のメッセージを取得する
+         * @description `before` も `after` も付けなければ、最新の 50 通を返す。 両方付けると 400
+         */
+        get: operations["Conversations_listMessages"];
+        put?: never;
+        /**
+         * メッセージを送る
+         * @description 送れない状態のときは 403。 最初の1通で会話ができる
+         */
+        post: operations["Conversations_sendMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/{learnerId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 指定したメッセージまで読んだことにする
+         * @description すでに読んだところより前のメッセージを指定したときは何も変えない
+         */
+        put: operations["Conversations_markRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/profile": {
         parameters: {
             query?: never;
@@ -366,6 +511,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description ブロックした学習者 */
+        BlockedLearner: {
+            /** @description 学習者の ID */
+            id: components["schemas"]["uuid"];
+            /** @description 表示名 */
+            displayName: string;
+        };
         /** @description 掲示板の投稿に付いたコメント */
         Comment: {
             id: components["schemas"]["uuid"];
@@ -402,6 +554,38 @@ export interface components {
              * @description 1ページ10件で数えた総ページ数。コメントが0件でも1
              */
             totalPages: number;
+        };
+        /** @description 会話の相手 */
+        ConversationPartner: {
+            /** @description 学習者の ID */
+            id: components["schemas"]["uuid"];
+            /** @description 表示名 */
+            displayName: string;
+        };
+        /** @description 会話の状態。 相手と、いま送れるかどうかを表す */
+        ConversationState: {
+            /** @description 会話の相手 */
+            partner: components["schemas"]["ConversationPartner"];
+            /** @description いまメッセージを送れるかどうか */
+            canSend: boolean;
+            /** @description 送れない理由。 送れるときは返さない */
+            restriction?: components["schemas"]["SendRestriction"];
+        };
+        /** @description 会話の一覧の1行 */
+        ConversationSummary: {
+            /** @description 会話の相手 */
+            partner: components["schemas"]["ConversationPartner"];
+            /** @description 最後のメッセージの先頭 100 文字 */
+            lastMessagePreview: string;
+            /** @description 最後のメッセージが 100 文字を超えるかどうか */
+            truncated: boolean;
+            /**
+             * Format: date-time
+             * @description 最後のメッセージを送った時刻
+             */
+            lastSentAt: string;
+            /** @description 相手から届いた未読のメッセージがあるかどうか */
+            hasUnread: boolean;
         };
         /** @description コメントの作成リクエスト */
         CreateCommentRequest: {
@@ -457,6 +641,8 @@ export interface components {
             totalDays: number;
             /** @description 見ている学習者自身のプロフィールかどうか */
             isMe: boolean;
+            /** @description 見ている学習者が、この学習者をブロックしているかどうか */
+            blocking: boolean;
         };
         /** @description ユーザー検索の一覧の1行 */
         LearnerSummary: {
@@ -487,6 +673,32 @@ export interface components {
             email: string;
             /** @description ログインに使われるパスワード */
             password: string;
+        };
+        /** @description どこまで読んだかの指定 */
+        MarkReadRequest: {
+            /** @description 画面に最後に表示したメッセージの ID */
+            messageId: components["schemas"]["uuid"];
+        };
+        /** @description 1通のメッセージ */
+        Message: {
+            /** @description メッセージの ID */
+            id: components["schemas"]["uuid"];
+            /** @description 本文 */
+            body: string;
+            /**
+             * Format: date-time
+             * @description 送った時刻
+             */
+            sentAt: string;
+            /** @description 自分が送ったメッセージかどうか */
+            isMine: boolean;
+        };
+        /** @description 1回で読むメッセージのまとまり */
+        MessagePage: {
+            /** @description 最大 50 通。 古い順に並ぶ。 なければ空 */
+            items: components["schemas"]["Message"][];
+            /** @description 読んだ向きに、まだメッセージがあるかどうか */
+            hasMore: boolean;
         };
         /** @description 自分の学習目標と自己紹介 */
         MyProfile: {
@@ -612,6 +824,16 @@ export interface components {
             /** @description 見ている本人の行かどうか。 未ログインなら false */
             isMe: boolean;
         };
+        /** @description メッセージの送信 */
+        SendMessageRequest: {
+            /** @description 本文。 前後の空白を除いて保存する */
+            body: string;
+        };
+        /**
+         * @description メッセージを送れない理由
+         * @enum {string}
+         */
+        SendRestriction: "awaitingReply" | "blocking" | "unavailable";
         /** @description サインアップリクエスト */
         SignUpRequest: {
             /**
@@ -658,6 +880,14 @@ export interface components {
             slug: string;
             /** @description 表示名 */
             name: string;
+        };
+        /** @description 未読がある会話の数 */
+        UnreadCount: {
+            /**
+             * Format: int32
+             * @description 未読がある会話の数。 未読のメッセージの数ではない
+             */
+            count: number;
         };
         /** @description コメントの編集。本文の条件は作成時と同じ */
         UpdateCommentRequest: {
@@ -706,6 +936,10 @@ export interface components {
     };
     responses: never;
     parameters: {
+        /** @description このメッセージより後を読む。 `before` と同時には付けられない */
+        "ListMessagesQuery.after": components["schemas"]["uuid"];
+        /** @description このメッセージより前を読む。 `after` と同時には付けられない */
+        "ListMessagesQuery.before": components["schemas"]["uuid"];
         /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
         "ListPostsQuery.page": number;
         /** @description 投稿一覧の並び順 */
@@ -1205,6 +1439,475 @@ export interface operations {
             };
             /** @description 認証が必要 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Blocks_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedLearner"][];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Blocks_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Blocks_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationSummary"][];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_unreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationState"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_listMessages: {
+        parameters: {
+            query?: {
+                /** @description このメッセージより前を読む。 `after` と同時には付けられない */
+                before?: components["parameters"]["ListMessagesQuery.before"];
+                /** @description このメッセージより後を読む。 `before` と同時には付けられない */
+                after?: components["parameters"]["ListMessagesQuery.after"];
+            };
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request has succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_sendMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded and a new resource has been created as a result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 権限が無い */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Conversations_markRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                learnerId: components["schemas"]["uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReadRequest"];
+            };
+        };
+        responses: {
+            /** @description There is no content to send for this request, but the headers may be useful. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 対象が存在しない */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
