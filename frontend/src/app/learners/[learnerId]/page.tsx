@@ -36,7 +36,7 @@ export default function LearnerProfilePage() {
     const message = !(error instanceof ApiError)
       ? "読み込みに失敗しました"
       : error.status === 400
-        ? "学習者が見つかりません"
+        ? "ユーザーが見つかりません"
         : error.detail;
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-5">

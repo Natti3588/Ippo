@@ -22,7 +22,7 @@ export function restrictionText(restriction: SendRestriction): string {
     case "blocking":
       return "ブロックしています。解除は相手のプロフィールからできます";
     case "unavailable":
-      return "この学習者にはメッセージを送れません";
+      return "このユーザーにはメッセージを送れません";
   }
 }
 

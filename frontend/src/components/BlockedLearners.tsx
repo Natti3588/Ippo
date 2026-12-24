@@ -14,10 +14,10 @@ export function BlockedLearners() {
 
   return (
     <section className="border-t border-border py-6">
-      <h2 className="mb-4 text-xl font-bold text-primary">ブロックした学習者</h2>
+      <h2 className="mb-4 text-xl font-bold text-primary">ブロックしたユーザー</h2>
       {learners ? (
         learners.length === 0 ? (
-          <p className="text-secondary">ブロックした学習者はいません。</p>
+          <p className="text-secondary">ブロックしたユーザーはいません。</p>
         ) : (
           <>
             <p className="mb-3 text-sm text-secondary">名前を押すとプロフィールが開き、ブロックを解除できます。</p>
@@ -36,7 +36,7 @@ export function BlockedLearners() {
           </>
         )
       ) : error ? (
-        <p role="alert" className="text-sm text-error">ブロックした学習者の一覧を読み込めませんでした</p>
+        <p role="alert" className="text-sm text-error">ブロックしたユーザーの一覧を読み込めませんでした</p>
       ) : null}
     </section>
   );
