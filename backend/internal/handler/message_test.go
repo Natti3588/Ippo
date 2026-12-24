@@ -145,7 +145,7 @@ func TestMessageRoutes(t *testing.T) {
 		detail      string
 	}{
 		{domain.SendAwaitingReply, "相手から返事が来るまで、次のメッセージは送れません"},
-		{domain.SendBlocking, "ブロックしています。解除は設定画面からできます"},
+		{domain.SendBlocking, "ブロックしています。解除は相手のプロフィールからできます"},
 		{domain.SendUnavailable, "この学習者にはメッセージを送れません"},
 	} {
 		t.Run("送れない理由 "+string(tc.restriction), func(t *testing.T) {

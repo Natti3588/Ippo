@@ -190,7 +190,7 @@ func restrictionDetail(restriction domain.SendRestriction) string {
 	case domain.SendAwaitingReply:
 		return "相手から返事が来るまで、次のメッセージは送れません"
 	case domain.SendBlocking:
-		return "ブロックしています。解除は設定画面からできます"
+		return "ブロックしています。解除は相手のプロフィールからできます"
 	default:
 		return "この学習者にはメッセージを送れません"
 	}
