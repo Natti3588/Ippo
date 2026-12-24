@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
@@ -63,7 +62,7 @@ export default function LearnerProfilePage() {
             )}
           </div>
 
-          {!learner.isMe && <Actions learner={learner} onBlocked={() => mutate()} />}
+          {!learner.isMe && <Actions learner={learner} onChanged={() => mutate()} />}
 
           <dl className="flex flex-wrap gap-x-10 gap-y-3 border-y border-border py-5">
             <div>
@@ -90,24 +89,24 @@ export default function LearnerProfilePage() {
   );
 }
 
-function Actions({ learner, onBlocked }: { learner: LearnerProfile; onBlocked: () => Promise<unknown> }) {
+function Actions({ learner, onChanged }: { learner: LearnerProfile; onChanged: () => Promise<unknown> }) {
   const { setUser } = useAuth();
   const [confirming, setConfirming] = useState(false);
-  const [blocking, setBlocking] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  async function block() {
+  async function save(request: () => Promise<void>, done: string) {
     setFailure(null);
-    setBlocking(true);
+    setSaving(true);
     try {
-      await api.block(learner.id);
-      await onBlocked();
-      showToast("ブロックしました");
+      await request();
+      await onChanged();
+      showToast(done);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) void setUser(null);
       setFailure(err instanceof ApiError ? err.detail : "通信に失敗しました");
     } finally {
-      setBlocking(false);
+      setSaving(false);
       setConfirming(false);
     }
   }
@@ -119,9 +118,12 @@ function Actions({ learner, onBlocked }: { learner: LearnerProfile; onBlocked: (
         {learner.blocking ? (
           <>
             <Badge label="ブロック中" variant="neutral" />
-            <Link href="/settings#blocked-learners" className="text-sm text-primary underline underline-offset-4">
-              解除は設定画面からできます
-            </Link>
+            <Button
+              label="ブロックを解除"
+              variant="secondary"
+              isLoading={saving}
+              onClick={() => save(() => api.unblock(learner.id), "ブロックを解除しました")}
+            />
           </>
         ) : (
           <Button label="ブロック" variant="secondary" onClick={() => setConfirming(true)} />
@@ -130,13 +132,13 @@ function Actions({ learner, onBlocked }: { learner: LearnerProfile; onBlocked: (
       {failure && <p role="alert" className="text-sm text-error">{failure}</p>}
       <AlertDialog
         isOpen={confirming}
-        onOpenChange={(open) => !open && !blocking && setConfirming(false)}
+        onOpenChange={(open) => !open && !saving && setConfirming(false)}
         title={`${learner.displayName} さんをブロックしますか？`}
-        description="お互いにメッセージを送れなくなります。解除は設定画面からできます。"
+        description="お互いにメッセージを送れなくなります。解除は相手のプロフィールからできます。"
         actionLabel="ブロックする"
         actionVariant="destructive"
-        isActionLoading={blocking}
-        onAction={block}
+        isActionLoading={saving}
+        onAction={() => save(() => api.block(learner.id), "ブロックしました")}
       />
     </div>
   );
