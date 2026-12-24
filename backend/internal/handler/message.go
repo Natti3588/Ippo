@@ -11,7 +11,7 @@ import (
 	"github.com/Natti3588/Ippo/backend/internal/service"
 )
 
-const learnerNotFound = "学習者が見つかりません"
+const learnerNotFound = "ユーザーが見つかりません"
 
 type MessageHandler struct {
 	svc    *service.MessageService
@@ -192,6 +192,6 @@ func restrictionDetail(restriction domain.SendRestriction) string {
 	case domain.SendBlocking:
 		return "ブロックしています。解除は相手のプロフィールからできます"
 	default:
-		return "この学習者にはメッセージを送れません"
+		return "このユーザーにはメッセージを送れません"
 	}
 }
