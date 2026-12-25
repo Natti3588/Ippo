@@ -146,9 +146,16 @@ func toDomainPostSummary(r summaryRow) (domain.PostSummary, error) {
 	}, nil
 }
 
-func postsFromAllPopular(rows []sqlcgen.ListPostsByPopularRow) ([]domain.PostSummary, error) {
+// allPostsRow は全体の投稿一覧の行。並び順ごとに型が分かれているが、項目は同じ。
+type allPostsRow interface {
+	sqlcgen.ListPostsByPopularRow | sqlcgen.ListPostsByNewestRow | sqlcgen.ListPostsByOldestRow
+}
+
+// postsFromAll は全体の投稿一覧の行を要約に変換する。
+func postsFromAll[T allPostsRow](rows []T) ([]domain.PostSummary, error) {
 	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
+	for _, row := range rows {
+		r := sqlcgen.ListPostsByPopularRow(row)
 		d, err := toDomainPostSummary(summaryRow{
 			ID:           r.ID,
 			AuthorID:     r.AuthorID,
@@ -172,109 +179,16 @@ func postsFromAllPopular(rows []sqlcgen.ListPostsByPopularRow) ([]domain.PostSum
 	return out, nil
 }
 
-func postsFromAllNewest(rows []sqlcgen.ListPostsByNewestRow) ([]domain.PostSummary, error) {
-	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
-		d, err := toDomainPostSummary(summaryRow{
-			ID:           r.ID,
-			AuthorID:     r.AuthorID,
-			TopicSlug:    r.TopicSlug,
-			TopicName:    r.TopicName,
-			Title:        r.Title,
-			BodyPreview:  r.BodyPreview,
-			BodyLength:   int64(r.BodyLength),
-			HasImage:     r.HasImage,
-			AuthorName:   r.AuthorName,
-			LikeCount:    r.LikeCount,
-			CommentCount: r.CommentCount,
-			LikedByMe:    r.LikedByMe,
-			CreatedAt:    r.CreatedAt,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, nil
+// topicPostsRow はトピック別の投稿一覧の行。トピックの項目を持たない。
+type topicPostsRow interface {
+	sqlcgen.ListPostsByTopicPopularRow | sqlcgen.ListPostsByTopicNewestRow | sqlcgen.ListPostsByTopicOldestRow
 }
 
-func postsFromAllOldest(rows []sqlcgen.ListPostsByOldestRow) ([]domain.PostSummary, error) {
+// postsFromTopic はトピック別の投稿一覧の行を要約に変換する。
+func postsFromTopic[T topicPostsRow](rows []T) ([]domain.PostSummary, error) {
 	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
-		d, err := toDomainPostSummary(summaryRow{
-			ID:           r.ID,
-			AuthorID:     r.AuthorID,
-			TopicSlug:    r.TopicSlug,
-			TopicName:    r.TopicName,
-			Title:        r.Title,
-			BodyPreview:  r.BodyPreview,
-			BodyLength:   int64(r.BodyLength),
-			HasImage:     r.HasImage,
-			AuthorName:   r.AuthorName,
-			LikeCount:    r.LikeCount,
-			CommentCount: r.CommentCount,
-			LikedByMe:    r.LikedByMe,
-			CreatedAt:    r.CreatedAt,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, nil
-}
-
-func postsFromPopular(rows []sqlcgen.ListPostsByTopicPopularRow) ([]domain.PostSummary, error) {
-	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
-		d, err := toDomainPostSummary(summaryRow{
-			ID:           r.ID,
-			AuthorID:     r.AuthorID,
-			Title:        r.Title,
-			BodyPreview:  r.BodyPreview,
-			BodyLength:   int64(r.BodyLength),
-			HasImage:     r.HasImage,
-			AuthorName:   r.AuthorName,
-			LikeCount:    r.LikeCount,
-			CommentCount: r.CommentCount,
-			LikedByMe:    r.LikedByMe,
-			CreatedAt:    r.CreatedAt,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, nil
-}
-
-func postsFromNewest(rows []sqlcgen.ListPostsByTopicNewestRow) ([]domain.PostSummary, error) {
-	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
-		d, err := toDomainPostSummary(summaryRow{
-			ID:           r.ID,
-			AuthorID:     r.AuthorID,
-			Title:        r.Title,
-			BodyPreview:  r.BodyPreview,
-			BodyLength:   int64(r.BodyLength),
-			HasImage:     r.HasImage,
-			AuthorName:   r.AuthorName,
-			LikeCount:    r.LikeCount,
-			CommentCount: r.CommentCount,
-			LikedByMe:    r.LikedByMe,
-			CreatedAt:    r.CreatedAt,
-		})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, nil
-}
-
-func postsFromOldest(rows []sqlcgen.ListPostsByTopicOldestRow) ([]domain.PostSummary, error) {
-	out := make([]domain.PostSummary, 0, len(rows))
-	for _, r := range rows {
+	for _, row := range rows {
+		r := sqlcgen.ListPostsByTopicPopularRow(row)
 		d, err := toDomainPostSummary(summaryRow{
 			ID:           r.ID,
 			AuthorID:     r.AuthorID,

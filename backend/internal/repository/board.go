@@ -116,19 +116,19 @@ func (r *BoardRepository) ListPostsByTopic(ctx context.Context, topicID string, 
 		if err != nil {
 			return nil, err
 		}
-		return postsFromPopular(rows)
+		return postsFromTopic(rows)
 	case domain.SortNewest:
 		rows, err := r.q.ListPostsByTopicNewest(ctx, sqlcgen.ListPostsByTopicNewestParams{TopicID: id, ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromNewest(rows)
+		return postsFromTopic(rows)
 	case domain.SortOldest:
 		rows, err := r.q.ListPostsByTopicOldest(ctx, sqlcgen.ListPostsByTopicOldestParams{TopicID: id, ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromOldest(rows)
+		return postsFromTopic(rows)
 	default:
 		return nil, fmt.Errorf("未知の並び順: %q", sort)
 	}
@@ -147,19 +147,19 @@ func (r *BoardRepository) ListPosts(ctx context.Context, sort domain.SortOrder, 
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllPopular(rows)
+		return postsFromAll(rows)
 	case domain.SortNewest:
 		rows, err := r.q.ListPostsByNewest(ctx, sqlcgen.ListPostsByNewestParams{ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllNewest(rows)
+		return postsFromAll(rows)
 	case domain.SortOldest:
 		rows, err := r.q.ListPostsByOldest(ctx, sqlcgen.ListPostsByOldestParams{ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllOldest(rows)
+		return postsFromAll(rows)
 	default:
 		return nil, fmt.Errorf("未知の並び順: %q", sort)
 	}
