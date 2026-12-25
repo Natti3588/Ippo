@@ -87,7 +87,7 @@ function Fields({
       <fieldset aria-describedby="goals-help">
         <legend className="mb-2 text-sm font-bold text-primary">学習目標</legend>
         <p id="goals-help" className="mb-2 text-sm text-secondary">
-          いくつでも選べ、選ばなくても保存できます。1つ以上選ぶと、ほかの学習者がユーザー検索をしたときに表示されます。
+          いくつでも選べ、選ばなくても保存できます。1つ以上選ぶと、ほかの人がユーザー検索をしたときに表示されます。
         </p>
         <div className="flex flex-wrap gap-x-6">
           {goals.map((goal) => (
@@ -115,7 +115,7 @@ function Fields({
           <Counter control={control} name="bio" max={MAX_BIO} />
         </div>
         <p id="bio-help" className="text-sm text-secondary">
-          プロフィールに表示され、ログインした学習者が見られます。書かなくても保存できます。
+          プロフィールに表示され、ログインしたユーザーが見られます。書かなくても保存できます。
         </p>
         <textarea
           id="bio"

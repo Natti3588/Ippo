@@ -82,7 +82,7 @@ export function MessageThread({ learnerId }: { learnerId: string }) {
     const message = !(error instanceof ApiError)
       ? "読み込みに失敗しました"
       : error.status === 400 && learnerId !== user?.id
-        ? "学習者が見つかりません"
+        ? "ユーザーが見つかりません"
         : error.detail;
     return <p role="alert" className="text-error">{message}</p>;
   }

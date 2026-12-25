@@ -20,9 +20,9 @@ export function restrictionText(restriction: SendRestriction): string {
     case "awaitingReply":
       return "相手から返事が来るまで、次のメッセージは送れません";
     case "blocking":
-      return "ブロックしています。解除は設定画面からできます";
+      return "ブロックしています。解除は相手のプロフィールからできます";
     case "unavailable":
-      return "この学習者にはメッセージを送れません";
+      return "このユーザーにはメッセージを送れません";
   }
 }
 

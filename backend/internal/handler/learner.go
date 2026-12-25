@@ -133,7 +133,7 @@ func (h *LearnerHandler) LearnersGet(w http.ResponseWriter, r *http.Request, lea
 	profile, err := h.svc.Profile(r.Context(), user.Id, learnerID.String())
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "学習者が見つかりません")
+			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "ユーザーが見つかりません")
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "プロフィールの取得に失敗", "error", err)

@@ -39,7 +39,7 @@ export default function ConversationsPage() {
           {conversations.length === 0 ? (
             <div className="flex flex-col gap-3">
               <p className="text-secondary">
-                ほかの学習者のプロフィールからメッセージを送ると、ここに会話が表示されます。
+                ほかのユーザーのプロフィールからメッセージを送ると、ここに会話が表示されます。
               </p>
               <Link href="/learners" className="self-start text-primary underline underline-offset-4">
                 ユーザー検索

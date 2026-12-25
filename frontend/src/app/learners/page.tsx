@@ -86,7 +86,7 @@ function LearnerSearch() {
 
       {profile?.goals.length === 0 && (
         <p className="text-sm text-secondary">
-          学習目標を選ぶと、ほかの学習者のユーザー検索に自分が表示されます。
+          学習目標を選ぶと、ほかの人のユーザー検索に自分が表示されます。
           <Link href="/settings" className="inline-block text-primary underline underline-offset-4">
             設定で学習目標を選ぶ
           </Link>
@@ -103,7 +103,7 @@ function LearnerSearch() {
         <Card padding={5}>
           {data.items.length === 0 ? (
             <p className="text-secondary">
-              {page > 1 ? "このページには学習者がいません。" : "この学習目標には、ほかの学習者がまだいません。"}
+              {page > 1 ? "このページにはユーザーがいません。" : "この学習目標には、ほかのユーザーがまだいません。"}
             </p>
           ) : (
             <ul>
