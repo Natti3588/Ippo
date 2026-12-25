@@ -45,11 +45,6 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 {
-		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "listPosts")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
-		return
-	}
 
 	// 未ログインでも読める。その場合 likedByMe と isMine は false になる。
 	var viewerID string
@@ -59,6 +54,11 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 
 	pageData, err := h.svc.ListPostsByTopic(r.Context(), slug, sort, viewerID, page)
 	if err != nil {
+		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "listPosts")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "トピックが見つかりません")
 			return
@@ -90,11 +90,6 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 {
-		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "postsList")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
-		return
-	}
 
 	// 未ログインでも読める。その場合 likedByMe と isMine は false になる。
 	var viewerID string
@@ -104,6 +99,11 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 
 	pageData, err := h.svc.ListPosts(r.Context(), sort, viewerID, page)
 	if err != nil {
+		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "postsList")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
 		h.logger.ErrorContext(r.Context(), "投稿一覧の取得に失敗", "error", err)
 		writeInternalServerError(r.Context(), w, h.logger)
 		return
