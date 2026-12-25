@@ -24,7 +24,7 @@ resource "aws_ecs_task_definition" "backend" {
       readonlyRootFilesystem = true
       mountPoints            = []
       systemControls         = []
-      volumssFrom            = []
+      volumesFrom            = []
 
       linuxParameters = {
         capabilities = {
@@ -123,7 +123,7 @@ resource "aws_ecs_task_definition" "frontend" {
       readonlyRootFilesystem = true
       mountPoints            = []
       systemControls         = []
-      volumssFrom            = []
+      volumesFrom            = []
 
       linuxParameters = {
         capabilities = {
