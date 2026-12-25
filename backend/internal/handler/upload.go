@@ -2,7 +2,6 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -27,8 +26,7 @@ func NewUploadHandler(svc *service.UploadService, logger *slog.Logger) *UploadHa
 
 func (h *UploadHandler) UploadsCreate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if _, ok := userFrom(ctx); !ok {
-		writeProblem(ctx, w, h.logger, http.StatusUnauthorized, "ログインが必要です")
+	if _, ok := requireUser(w, r, h.logger); !ok {
 		return
 	}
 	if !h.busy.TryLock() {
@@ -68,9 +66,5 @@ func (h *UploadHandler) UploadsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(api.UploadedImage{Path: path}); err != nil {
-		h.logger.ErrorContext(ctx, "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusCreated, api.UploadedImage{Path: path})
 }

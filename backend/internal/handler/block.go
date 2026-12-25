@@ -7,7 +7,7 @@ import (
 )
 
 func (h *MessageHandler) BlocksList(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -21,11 +21,11 @@ func (h *MessageHandler) BlocksList(w http.ResponseWriter, r *http.Request) {
 		h.writeMessageError(w, r, err, learnerNotFound, "ブロック一覧の取得に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusOK, items)
+	writeJSON(w, r, h.logger, http.StatusOK, items)
 }
 
 func (h *MessageHandler) BlocksAdd(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -37,7 +37,7 @@ func (h *MessageHandler) BlocksAdd(w http.ResponseWriter, r *http.Request, learn
 }
 
 func (h *MessageHandler) BlocksRemove(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
