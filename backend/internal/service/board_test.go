@@ -412,3 +412,35 @@ func TestUpdatePostPassesInput(t *testing.T) {
 		t.Errorf("post.Title = %q, want %q", post.Title, "直した題")
 	}
 }
+
+// 削除の偽物。author は投稿を書いた人の ID、called は DeletePost が呼ばれたかどうか。
+type fakeDeletePostRepository struct {
+	BoardRepository
+	author string
+	called bool
+}
+
+func (r *fakeDeletePostRepository) GetPostAuthor(_ context.Context, _ string) (string, error) {
+	return r.author, nil
+}
+
+func (r *fakeDeletePostRepository) DeletePost(_ context.Context, _, _ string) error {
+	r.called = true
+	return nil
+}
+
+// 他人の投稿なら削除せず、domain.ErrForbidden を返すことを確かめる。
+func TestDeletePostForbidden(t *testing.T) {
+	repo := &fakeDeletePostRepository{author: "other-id"}
+
+	svc := NewBoardService(repo)
+
+	err := svc.DeletePost(context.Background(), "post-id", "user-id")
+
+	if !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("err = %v, want domain.ErrForbidden", err)
+	}
+	if repo.called {
+		t.Error("他人の投稿なのに DeletePost を呼んでいる")
+	}
+}
