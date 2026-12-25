@@ -14,6 +14,7 @@ type BoardRepository interface {
 	CountPostsByTopic(ctx context.Context, topicID string) (int64, error)
 	GetTopic(ctx context.Context, slug string) (domain.Topic, error)
 	GetPost(ctx context.Context, postID, viewerID string) (domain.Post, error)
+	GetPostAuthor(ctx context.Context, postID string) (string, error)
 	ListPostsByTopic(ctx context.Context, topicID string, sort domain.SortOrder, viewerID string, limit, offset int32) ([]domain.PostSummary, error)
 	CreatePost(ctx context.Context, topicID, authorID, title, body string) (domain.Post, error)
 	DeletePost(ctx context.Context, postID, authorID string) error
@@ -170,8 +171,25 @@ func (s *BoardService) CreatePost(ctx context.Context, slug string, user domain.
 	return post, nil
 }
 
+// checkPostAuthor は編集や削除の前に、投稿を書いた本人かどうかを確認する。
+// 存在しなければ domain.ErrNotFound、他人なら domain.ErrForbidden。
+func (s *BoardService) checkPostAuthor(ctx context.Context, postID, userID string) error {
+	authorID, err := s.repo.GetPostAuthor(ctx, postID)
+	if err != nil {
+		return err
+	}
+	if authorID != userID {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
 func (s *BoardService) UpdatePost(ctx context.Context, postID string, user domain.User, title, body string) (domain.Post, error) {
 	if err := validatePost(title, body); err != nil {
+		return domain.Post{}, err
+	}
+
+	if err := s.checkPostAuthor(ctx, postID, user.Id); err != nil {
 		return domain.Post{}, err
 	}
 
@@ -188,7 +206,10 @@ func (s *BoardService) Unlike(ctx context.Context, postID, userID string) error 
 	return s.repo.DeleteLike(ctx, postID, userID)
 }
 
-// DeletePost は投稿を削除する。権限の判定はリポジトリが行う。
+// DeletePost は自分が書いた投稿を削除する。
 func (s *BoardService) DeletePost(ctx context.Context, postID, userID string) error {
+	if err := s.checkPostAuthor(ctx, postID, userID); err != nil {
+		return err
+	}
 	return s.repo.DeletePost(ctx, postID, userID)
 }
