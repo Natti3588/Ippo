@@ -89,6 +89,28 @@ func (r *BoardRepository) GetPost(ctx context.Context, postID, viewerID string) 
 	}, nil
 }
 
+// GetPostAuthor は投稿を書いた人の ID を返し、存在しない投稿には domain.ErrNotFound を返す。
+func (r *BoardRepository) GetPostAuthor(ctx context.Context, postID string) (string, error) {
+	pID, err := toBinaryUUID(postID)
+	if err != nil {
+		return "", fmt.Errorf("投稿IDが不正: %w", err)
+	}
+
+	row, err := r.q.GetPostAuthor(ctx, pID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("投稿が存在しません: %w", domain.ErrNotFound)
+		}
+		return "", err
+	}
+
+	author, err := uuid.FromBytes(row)
+	if err != nil {
+		return "", fmt.Errorf("投稿者IDの変換に失敗: %w", err)
+	}
+	return author.String(), nil
+}
+
 // ListTopics は既存のトピックを一覧として返す。
 func (r *BoardRepository) ListTopics(ctx context.Context) ([]domain.Topic, error) {
 	rows, err := r.q.ListTopics(ctx)
