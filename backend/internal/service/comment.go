@@ -11,8 +11,8 @@ import (
 // ListComments は指定した投稿のコメント一覧をページ単位で返す。
 // 最終ページを超えた場合は、総件数と総ページ数を保ったまま空の一覧を返す。
 func (s *BoardService) ListComments(ctx context.Context, postID string, page int32) (domain.CommentPage, error) {
-	if page < 1 {
-		return domain.CommentPage{}, &domain.InvalidInputError{Detail: "ページ番号の指定が不正です"}
+	if err := validatePage(page); err != nil {
+		return domain.CommentPage{}, err
 	}
 	count, err := s.repo.CountCommentsByPost(ctx, postID)
 	if err != nil {

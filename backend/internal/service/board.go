@@ -56,6 +56,14 @@ func totalPages(count int64) int32 {
 	return int32(pages)
 }
 
+// validatePage はページ番号を検証し、1未満であれば domain.InvalidInputError を返す。
+func validatePage(page int32) error {
+	if page < 1 {
+		return &domain.InvalidInputError{Detail: "ページ番号の指定が不正です"}
+	}
+	return nil
+}
+
 // ListTopics はトピック一覧を返す。
 func (s *BoardService) ListTopics(ctx context.Context) ([]domain.Topic, error) {
 	return s.repo.ListTopics(ctx)
@@ -63,6 +71,10 @@ func (s *BoardService) ListTopics(ctx context.Context) ([]domain.Topic, error) {
 
 // ListPostsByTopic は投稿一覧をトピックで絞り返す。
 func (s *BoardService) ListPostsByTopic(ctx context.Context, slug string, sort domain.SortOrder, viewerID string, page int32) (domain.PostPage, error) {
+	if err := validatePage(page); err != nil {
+		return domain.PostPage{}, err
+	}
+
 	topic, err := s.repo.GetTopic(ctx, slug)
 	if err != nil {
 		return domain.PostPage{}, err
@@ -92,6 +104,10 @@ func (s *BoardService) ListPostsByTopic(ctx context.Context, slug string, sort d
 
 // ListPosts は投稿一覧をトピックで絞らずに返す。
 func (s *BoardService) ListPosts(ctx context.Context, sort domain.SortOrder, viewerID string, page int32) (domain.PostPage, error) {
+	if err := validatePage(page); err != nil {
+		return domain.PostPage{}, err
+	}
+
 	count, err := s.repo.CountPosts(ctx)
 	if err != nil {
 		return domain.PostPage{}, err
