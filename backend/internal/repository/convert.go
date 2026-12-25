@@ -103,7 +103,7 @@ func toBinaryUUID(s string) ([]byte, error) {
 	return b, nil
 }
 
-// summaryRow は一覧クエリ3種の行から、変換に必要な値だけを取り出した中間表現。
+// summaryRow は一覧クエリの各行から、変換に必要な値だけを取り出した中間表現。
 type summaryRow struct {
 	ID           []byte
 	AuthorID     []byte

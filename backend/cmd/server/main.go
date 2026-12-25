@@ -128,7 +128,7 @@ func main() {
 	// 読み取り時に上限を超えた場合の応答は各ハンドラーで決める。
 	root = handler.LimitBody(root)
 
-	// API は利用者ごとに中身が変わるので、CloudFront にもブラウザにもキャッシュっさせない。
+	// API は利用者ごとに中身が変わるので、CloudFront にもブラウザにもキャッシュさせない。
 	root = handler.NoStore(root)
 
 	// タイムアウトはすべて明示する。http.Server のゼロ値は「無制限」であり、

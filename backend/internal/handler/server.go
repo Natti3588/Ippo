@@ -2,7 +2,7 @@ package handler
 
 import "github.com/Natti3588/Ippo/backend/internal/api"
 
-// Server は掲示板と認証のハンドラを集約する。
+// Server は各機能のハンドラを集約する。
 type Server struct {
 	*BoardHandler
 	*AuthHandler
@@ -12,7 +12,7 @@ type Server struct {
 	*MessageHandler
 }
 
-// Server がapi.ServerInterfaceを十どうしているかコンパイル時に確認
+// Server が api.ServerInterface を実装しているかをコンパイル時に確認する。
 var _ api.ServerInterface = (*Server)(nil)
 
 func NewServer(board *BoardHandler, auth *AuthHandler, upload *UploadHandler, study *StudyHandler, learner *LearnerHandler, message *MessageHandler) *Server {
