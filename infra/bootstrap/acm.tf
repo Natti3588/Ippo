@@ -1,4 +1,4 @@
-# CloudFrontでHTTPS通信に塚うTLS証明書を取得
+# CloudFrontでHTTPS通信に使うTLS証明書を取得
 # CloudFrontに設定するTLS証明書は us-east-1 である必要がある
 resource "aws_acm_certificate" "cloudfront" {
   provider          = aws.us-east-1

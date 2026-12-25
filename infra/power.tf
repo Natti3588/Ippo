@@ -52,7 +52,7 @@ data "aws_iam_policy_document" "power" {
   }
 
   statement {
-    actions   = ["cloudwatch:EnableAlarmActions", "cloudwatch:DisableAlarmactions"]
+    actions   = ["cloudwatch:EnableAlarmActions", "cloudwatch:DisableAlarmActions"]
     resources = ["arn:aws:cloudwatch:${var.region}:${data.aws_caller_identity.current.account_id}:alarm:ippo-*"]
   }
 
