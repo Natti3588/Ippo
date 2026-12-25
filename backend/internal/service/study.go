@@ -93,7 +93,7 @@ func NewStudyService(repo StudyRepository, now func() time.Time) *StudyService {
 	return &StudyService{repo: repo, now: now}
 }
 
-// Summary は今日の学習記録の有無と、連続学習日数と最長連続学習日数を返す。
+// Summary は今日の学習記録の有無と、連続・最長連続・累計の学習日数を返す。
 func (s *StudyService) Summary(ctx context.Context, userID string) (domain.StudySummary, error) {
 	return s.summaryOn(ctx, userID, studyDate(s.now()))
 }

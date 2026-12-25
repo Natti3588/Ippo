@@ -171,7 +171,7 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (domain
 	return user, sess, nil
 }
 
-// Authenticate は Cookie の生値から利用者を引く。次の段階で認証ミドルウェアが使う。
+// Authenticate は Cookie の生値から利用者を引く。
 func (s *AuthService) Authenticate(ctx context.Context, rawSessionID string) (domain.User, error) {
 	return s.repo.FindUserBySession(ctx, hashSessionID(rawSessionID), time.Now().UTC())
 }
