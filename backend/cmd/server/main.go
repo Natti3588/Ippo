@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -30,44 +32,25 @@ func main() {
 	})
 	logger := slog.New(handler.NewLogHandler(jsonHandler))
 
-	// ローカルの Docker-Compose は DATABASE_URL
-	// ECSでは DB_* の5つの環境変数から組み立てる
-	rawDSN, err := database.DSNFromEnv()
-	if err != nil {
-		logger.Error("接続情報が足りません", "error", err)
+	if err := run(logger); err != nil {
+		logger.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
+}
 
-	if err := database.Migrate(rawDSN); err != nil {
-		logger.Error("マイグレーションに失敗", "error", err)
-		os.Exit(1)
-	}
-	logger.Info("migration applied")
-
-	dsn, err := database.AppDSN(rawDSN)
+// run はサーバーを起動し、終了シグナルを受けて停止するまで待つ。
+// os.Exit は defer を実行しないため、エラーは main に返して終了させる。
+func run(logger *slog.Logger) error {
+	db, err := openDB(logger)
 	if err != nil {
-		logger.Error("DSNの解析に失敗", "error", err)
-		os.Exit(1)
-	}
-
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		// ドライバの初期化エラーには接続情報が含まれうるため出力しない。
-		logger.Error("接続プールの作成に失敗")
-		os.Exit(1)
+		return err
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(25)
-	db.SetConnMaxLifetime(5 * time.Minute)
 
-	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := db.PingContext(pingCtx); err != nil {
-		logger.Error("データベースに接続できません", "error", err)
-		os.Exit(1)
+	uploadSvc, err := newUploadService(logger)
+	if err != nil {
+		return err
 	}
-	logger.Info("database connected")
 
 	boardRepo := repository.NewBoardRepository(db)
 	studyRepo := repository.NewStudyRepository(db)
@@ -80,20 +63,6 @@ func main() {
 	authSvc := service.NewAuthService(authRepo)
 	learnerSvc := service.NewLearnerService(learnerRepo, studySvc)
 	messageSvc := service.NewMessageService(messageRepo)
-
-	bucket := os.Getenv("UPLOAD_BUCKET")
-	var uploadSvc *service.UploadService
-	if bucket == "" {
-		logger.Warn("画像は使えない状態で起動する")
-		uploadSvc = service.NewUploadService(nil)
-	} else {
-		cfg, err := config.LoadDefaultConfig(context.Background())
-		if err != nil {
-			logger.Error("AWSの接続設定の読み込みに失敗しました", "error", err)
-			os.Exit(1)
-		}
-		uploadSvc = service.NewUploadService(storage.NewS3Store(cfg, bucket))
-	}
 
 	// Cookie の Secure は既定で有効にする。
 	// ローカルの http で試すときだけ COOKIE_INSECURE=true を明示する。
@@ -170,8 +139,7 @@ func main() {
 	select {
 	case err := <-serveErr:
 		// 待ち受けそのものに失敗した（ポートが使用中など）。
-		logger.Error("server stopped", "error", err)
-		os.Exit(1)
+		return err
 
 	case <-shutdownSignal.Done():
 		// stop() でシグナルの捕捉を解除する。
@@ -185,9 +153,63 @@ func main() {
 	defer cancelShutdown()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Error("shutdown timed out", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("shutdown timed out: %w", err)
 	}
 
 	logger.Info("shutdown completed")
+	return nil
+}
+
+// openDB はマイグレーションを適用し、接続を確かめた DB を返す。
+func openDB(logger *slog.Logger) (*sql.DB, error) {
+	// ローカルの Docker Compose では DATABASE_URL を使い、
+	// ECS では DB_* の5つの環境変数から DSN を組み立てる。
+	rawDSN, err := database.DSNFromEnv()
+	if err != nil {
+		return nil, fmt.Errorf("接続情報が足りません: %w", err)
+	}
+
+	if err := database.Migrate(rawDSN); err != nil {
+		return nil, fmt.Errorf("マイグレーションに失敗: %w", err)
+	}
+	logger.Info("migration applied")
+
+	dsn, err := database.AppDSN(rawDSN)
+	if err != nil {
+		return nil, fmt.Errorf("DSNの解析に失敗: %w", err)
+	}
+
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		// ドライバの初期化エラーには接続情報が含まれうるため、ラップしない。
+		return nil, errors.New("接続プールの作成に失敗")
+	}
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(25)
+	db.SetConnMaxLifetime(5 * time.Minute)
+
+	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(pingCtx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("データベースに接続できません: %w", err)
+	}
+	logger.Info("database connected")
+	return db, nil
+}
+
+// newUploadService は画像を保存するサービスを返す。
+// UPLOAD_BUCKET がなければ、画像を使えないサービスを返す。
+func newUploadService(logger *slog.Logger) (*service.UploadService, error) {
+	bucket := os.Getenv("UPLOAD_BUCKET")
+	if bucket == "" {
+		logger.Warn("画像は使えない状態で起動する")
+		return service.NewUploadService(nil), nil
+	}
+
+	cfg, err := config.LoadDefaultConfig(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("AWSの接続設定の読み込みに失敗しました: %w", err)
+	}
+	return service.NewUploadService(storage.NewS3Store(cfg, bucket)), nil
 }
