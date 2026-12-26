@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -21,7 +23,6 @@ import (
 )
 
 // shutdownTimeout は SIGTERM を受けてから、処理中のリクエストを待つ上限。
-// SIGTERM とは UNIX系OSにおいてプロセスに終了を穏やかに要求する非同期通知。
 const shutdownTimeout = 20 * time.Second
 
 func main() {
@@ -30,44 +31,25 @@ func main() {
 	})
 	logger := slog.New(handler.NewLogHandler(jsonHandler))
 
-	// ローカルの Docker-Compose は DATABASE_URL
-	// ECSでは DB_* の5つの環境変数から組み立てる
-	rawDSN, err := database.DSNFromEnv()
-	if err != nil {
-		logger.Error("接続情報が足りません", "error", err)
+	if err := run(logger); err != nil {
+		logger.Error("server stopped", "error", err)
 		os.Exit(1)
 	}
+}
 
-	if err := database.Migrate(rawDSN); err != nil {
-		logger.Error("マイグレーションに失敗", "error", err)
-		os.Exit(1)
-	}
-	logger.Info("migration applied")
-
-	dsn, err := database.AppDSN(rawDSN)
+// run はサーバーを起動し、終了シグナルを受けて停止するまで待つ。
+// os.Exit は defer を実行しないため、エラーは main に返して終了させる。
+func run(logger *slog.Logger) error {
+	db, err := openDB(logger)
 	if err != nil {
-		logger.Error("DSNの解析に失敗", "error", err)
-		os.Exit(1)
-	}
-
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		// ドライバの初期化エラーには接続情報が含まれうるため出力しない。
-		logger.Error("接続プールの作成に失敗")
-		os.Exit(1)
+		return err
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(25)
-	db.SetMaxIdleConns(25)
-	db.SetConnMaxLifetime(5 * time.Minute)
 
-	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := db.PingContext(pingCtx); err != nil {
-		logger.Error("データベースに接続できません", "error", err)
-		os.Exit(1)
+	uploadSvc, err := newUploadService(logger)
+	if err != nil {
+		return err
 	}
-	logger.Info("database connected")
 
 	boardRepo := repository.NewBoardRepository(db)
 	studyRepo := repository.NewStudyRepository(db)
@@ -81,24 +63,10 @@ func main() {
 	learnerSvc := service.NewLearnerService(learnerRepo, studySvc)
 	messageSvc := service.NewMessageService(messageRepo)
 
-	bucket := os.Getenv("UPLOAD_BUCKET")
-	var uploadSvc *service.UploadService
-	if bucket == "" {
-		logger.Warn("画像は使えない状態で起動する")
-		uploadSvc = service.NewUploadService(nil)
-	} else {
-		cfg, err := config.LoadDefaultConfig(context.Background())
-		if err != nil {
-			logger.Error("AWSの接続設定の読み込みに失敗しました", "error", err)
-			os.Exit(1)
-		}
-		uploadSvc = service.NewUploadService(storage.NewS3Store(cfg, bucket))
-	}
-
-	// Cookie の Secure は既定で有効にする。
-	// ローカルの http で試すときだけ COOKIE_INSECURE=true を明示する。
-	// 環境変数名を否定形にしているのは、書き忘れたときに壊れるのが
-	// 本番ではなく開発側になるようにするためである。
+	// Cookie の Secure 属性は既定で有効にする。
+	// ローカルの HTTP で試すときだけ COOKIE_INSECURE=true を明示する。
+	// 環境変数名を否定形にしているのは、設定を忘れたときに動作しなくなるのが
+	// 本番ではなく開発側になるようにするため。
 	secureCookie := os.Getenv("COOKIE_INSECURE") != "true"
 
 	boardHandler := handler.NewBoardHandler(boardSvc, logger)
@@ -113,7 +81,6 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/healthz", handler.Health)
 
-	// BaseURL でルートの先頭に /api を付ける。
 	router := api.HandlerWithOptions(h, api.StdHTTPServerOptions{
 		BaseURL:          "/api",
 		BaseRouter:       mux,
@@ -121,7 +88,6 @@ func main() {
 		ErrorHandlerFunc: handler.ParamErrorHandler(logger),
 	})
 
-	// アクセスログは ServeMux の外側に巻く。
 	root := handler.AccessLog(logger)(handler.Recover(logger)(router))
 	root = handler.RequestID(root)
 
@@ -131,31 +97,26 @@ func main() {
 	// API は利用者ごとに中身が変わるので、CloudFront にもブラウザにもキャッシュさせない。
 	root = handler.NoStore(root)
 
-	// タイムアウトはすべて明示する。http.Server のゼロ値は「無制限」であり、
-	// http.ListenAndServe はゼロ値の Server を作る。
-	// 書かないことが「無制限を選ぶ」ことになるため、4つとも値を置く。
-	//
-	// 値を環境変数にしないのは、設定を忘れた環境が無制限に戻るのを防ぐため。
+	// タイムアウトは4つとも明示する。http.Server のゼロ値は無制限のため、指定漏れを防ぐ。
+	// 環境変数にしないのは、設定を忘れた環境が無制限に戻るのを防ぐため。
 	srv := &http.Server{
 		Addr:    ":8080",
 		Handler: root,
 
-		// ヘッダは常に一瞬で届くべきなので、ボディとは別に短く締める。
-		// 1バイトずつヘッダを送り続ける接続（Slowloris）をここで落とす。
+		// ヘッダは短時間で届く前提のため、ボディとは別に短い上限を設ける。
+		// 1バイトずつヘッダを送り続ける接続（Slowloris）を切断する。
 		ReadHeaderTimeout: 5 * time.Second,
 
-		// ボディ込みの読み取り時間。
 		ReadTimeout: 15 * time.Second,
 
-		// レスポンスを極端に遅く受け取るクライアントで接続を掴まれないようにする。
+		// レスポンスの受信が極端に遅いクライアントに接続を占有され続けないようにする。
 		WriteTimeout: 15 * time.Second,
 
-		// keep-alive で居座る接続を切る。
+		// 使われていない keep-alive 接続を閉じる。
 		IdleTimeout: 70 * time.Second,
 	}
 
 	// SIGTERM（ECS がタスクを止めるときに送る）と Ctrl+C を受け取る。
-	// signal.NotifyContext は、シグナルが来たら ctx をキャンセルする。
 	shutdownSignal, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -170,13 +131,11 @@ func main() {
 	select {
 	case err := <-serveErr:
 		// 待ち受けそのものに失敗した（ポートが使用中など）。
-		logger.Error("server stopped", "error", err)
-		os.Exit(1)
+		return err
 
 	case <-shutdownSignal.Done():
 		// stop() でシグナルの捕捉を解除する。
 		// これにより、2回目の SIGTERM や Ctrl+C は既定の動作（即終了）に戻る。
-		// シャットダウンが長引いたときに、利用者が強制終了できる余地を残す。
 		stop()
 		logger.Info("shutdown started", "timeout", shutdownTimeout.String())
 	}
@@ -185,9 +144,63 @@ func main() {
 	defer cancelShutdown()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Error("shutdown timed out", "error", err)
-		os.Exit(1)
+		return fmt.Errorf("shutdown timed out: %w", err)
 	}
 
 	logger.Info("shutdown completed")
+	return nil
+}
+
+// openDB はマイグレーションを適用し、接続を確かめた DB を返す。
+func openDB(logger *slog.Logger) (*sql.DB, error) {
+	// ローカルの Docker Compose では DATABASE_URL を使い、
+	// ECS では DB_* の5つの環境変数から DSN を組み立てる。
+	rawDSN, err := database.DSNFromEnv()
+	if err != nil {
+		return nil, fmt.Errorf("接続情報が足りません: %w", err)
+	}
+
+	if err := database.Migrate(rawDSN); err != nil {
+		return nil, fmt.Errorf("マイグレーションに失敗: %w", err)
+	}
+	logger.Info("migration applied")
+
+	dsn, err := database.AppDSN(rawDSN)
+	if err != nil {
+		return nil, fmt.Errorf("DSNの解析に失敗: %w", err)
+	}
+
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		// ドライバの初期化エラーには接続情報が含まれうるため、ラップしない。
+		return nil, errors.New("接続プールの作成に失敗")
+	}
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(25)
+	db.SetConnMaxLifetime(5 * time.Minute)
+
+	pingCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(pingCtx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("データベースに接続できません: %w", err)
+	}
+	logger.Info("database connected")
+	return db, nil
+}
+
+// newUploadService は画像を保存するサービスを返す。
+// UPLOAD_BUCKET がなければ、画像を使えないサービスを返す。
+func newUploadService(logger *slog.Logger) (*service.UploadService, error) {
+	bucket := os.Getenv("UPLOAD_BUCKET")
+	if bucket == "" {
+		logger.Warn("画像は使えない状態で起動する")
+		return service.NewUploadService(nil), nil
+	}
+
+	cfg, err := config.LoadDefaultConfig(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("AWSの接続設定の読み込みに失敗しました: %w", err)
+	}
+	return service.NewUploadService(storage.NewS3Store(cfg, bucket)), nil
 }
