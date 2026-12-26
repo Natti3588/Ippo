@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -35,15 +34,14 @@ func (h *BoardHandler) PostsListComments(w http.ResponseWriter, r *http.Request,
 		}
 		items = append(items, item)
 	}
-	h.writeBoardJSON(w, r, http.StatusOK, api.CommentPage{
+	writeJSON(w, r, h.logger, http.StatusOK, api.CommentPage{
 		Items: items, TotalCount: data.TotalCount, TotalPages: data.TotalPages,
 	})
 }
 
 func (h *BoardHandler) PostsCreateComment(w http.ResponseWriter, r *http.Request, postID api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 	var req api.PostsCreateCommentJSONRequestBody
@@ -60,9 +58,8 @@ func (h *BoardHandler) PostsCreateComment(w http.ResponseWriter, r *http.Request
 }
 
 func (h *BoardHandler) CommentsUpdate(w http.ResponseWriter, r *http.Request, commentID api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 	var req api.CommentsUpdateJSONRequestBody
@@ -78,9 +75,8 @@ func (h *BoardHandler) CommentsUpdate(w http.ResponseWriter, r *http.Request, co
 }
 
 func (h *BoardHandler) CommentsRemove(w http.ResponseWriter, r *http.Request, commentID api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 	if err := h.svc.DeleteComment(r.Context(), commentID.String(), user.Id); err != nil {
@@ -97,15 +93,7 @@ func (h *BoardHandler) writeComment(w http.ResponseWriter, r *http.Request, stat
 		writeInternalServerError(r.Context(), w, h.logger)
 		return
 	}
-	h.writeBoardJSON(w, r, status, item)
-}
-
-func (h *BoardHandler) writeBoardJSON(w http.ResponseWriter, r *http.Request, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, status, item)
 }
 
 // writeCommentError はコメント操作のエラーを HTTP 応答に変換する。

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -20,9 +19,8 @@ func NewStudyHandler(svc *service.StudyService, logger *slog.Logger) *StudyHandl
 }
 
 func (h *StudyHandler) StudyGet(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -34,17 +32,12 @@ func (h *StudyHandler) StudyGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	apiSummary := toAPIStudySummary(summary)
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(apiSummary); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiSummary)
 }
 
 func (h *StudyHandler) StudyRecordToday(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -60,11 +53,7 @@ func (h *StudyHandler) StudyRecordToday(w http.ResponseWriter, r *http.Request) 
 	}
 
 	apiSummary := toAPIStudySummary(summary)
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(apiSummary); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiSummary)
 }
 
 func (h *StudyHandler) RankingGet(w http.ResponseWriter, r *http.Request) {
@@ -81,9 +70,5 @@ func (h *StudyHandler) RankingGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	apiRanking := toAPIRanking(ranking, viewerID)
-	w.Header().Set("Content-Type", "application/json")
-
-	if err := json.NewEncoder(w).Encode(apiRanking); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiRanking)
 }

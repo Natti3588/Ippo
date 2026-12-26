@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -28,16 +27,12 @@ func (h *LearnerHandler) GoalsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPILearningGoals(goals)); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, toAPILearningGoals(goals))
 }
 
 func (h *LearnerHandler) ProfileGet(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -48,23 +43,17 @@ func (h *LearnerHandler) ProfileGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPIMyProfile(profile)); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, toAPIMyProfile(profile))
 }
 
 func (h *LearnerHandler) ProfileUpdate(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
 	var req api.ProfileUpdateJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "profileUpdate")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !decodeJSON(w, r, h.logger, "profileUpdate", &req) {
 		return
 	}
 
@@ -80,16 +69,12 @@ func (h *LearnerHandler) ProfileUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(toAPIMyProfile(profile)); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, toAPIMyProfile(profile))
 }
 
 func (h *LearnerHandler) LearnersList(w http.ResponseWriter, r *http.Request, params api.LearnersListParams) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -117,16 +102,12 @@ func (h *LearnerHandler) LearnersList(w http.ResponseWriter, r *http.Request, pa
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiPage); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiPage)
 }
 
 func (h *LearnerHandler) LearnersGet(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -148,8 +129,5 @@ func (h *LearnerHandler) LearnersGet(w http.ResponseWriter, r *http.Request, lea
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiProfile); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiProfile)
 }

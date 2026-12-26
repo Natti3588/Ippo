@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -296,10 +295,10 @@ func TestCreatePostFillsAuthorAndTopic(t *testing.T) {
 	}
 }
 
-// 編集の偽物。受け取った引数を残し、err が決まっていればそれを返す。
+// 編集の偽物。受け取った引数を残す。author は投稿を書いた人の ID。
 type fakeUpdatePostRepository struct {
 	BoardRepository
-	err      error
+	author   string
 	called   bool
 	postID   string
 	authorID string
@@ -307,12 +306,13 @@ type fakeUpdatePostRepository struct {
 	body     string
 }
 
+func (r *fakeUpdatePostRepository) GetPostAuthor(_ context.Context, _ string) (string, error) {
+	return r.author, nil
+}
+
 func (r *fakeUpdatePostRepository) UpdatePost(_ context.Context, postID, authorID, title, body string) (domain.Post, error) {
 	r.called = true
 	r.postID, r.authorID, r.title, r.body = postID, authorID, title, body
-	if r.err != nil {
-		return domain.Post{}, r.err
-	}
 	return domain.Post{Id: postID, Title: title, Body: body}, nil
 }
 
@@ -336,7 +336,7 @@ func TestUpdatePostValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := &fakeUpdatePostRepository{}
+			repo := &fakeUpdatePostRepository{author: "user-id"}
 
 			svc := NewBoardService(repo)
 
@@ -367,9 +367,9 @@ func TestUpdatePostValidation(t *testing.T) {
 	}
 }
 
-// 他人の投稿だったことが、handler まで errors.Is で届くことを確かめる。
+// 他人の投稿なら書き換えず、domain.ErrForbidden を返すことを確かめる。
 func TestUpdatePostForbidden(t *testing.T) {
-	repo := &fakeUpdatePostRepository{err: fmt.Errorf("他人の投稿: %w", domain.ErrForbidden)}
+	repo := &fakeUpdatePostRepository{author: "other-id"}
 	user := domain.User{Id: "user-id", DisplayName: "テスト太郎"}
 
 	svc := NewBoardService(repo)
@@ -379,11 +379,14 @@ func TestUpdatePostForbidden(t *testing.T) {
 	if !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("err = %v, want domain.ErrForbidden", err)
 	}
+	if repo.called {
+		t.Error("他人の投稿なのに UpdatePost を呼んでいる")
+	}
 }
 
 // 書いた人としてログイン中の利用者を渡し、タイトルと本文は手を加えずに渡すことを確かめる。
 func TestUpdatePostPassesInput(t *testing.T) {
-	repo := &fakeUpdatePostRepository{}
+	repo := &fakeUpdatePostRepository{author: "user-id"}
 	user := domain.User{Id: "user-id", DisplayName: "テスト太郎"}
 
 	svc := NewBoardService(repo)
@@ -407,5 +410,37 @@ func TestUpdatePostPassesInput(t *testing.T) {
 	}
 	if post.Title != "直した題" {
 		t.Errorf("post.Title = %q, want %q", post.Title, "直した題")
+	}
+}
+
+// 削除の偽物。author は投稿を書いた人の ID、called は DeletePost が呼ばれたかどうか。
+type fakeDeletePostRepository struct {
+	BoardRepository
+	author string
+	called bool
+}
+
+func (r *fakeDeletePostRepository) GetPostAuthor(_ context.Context, _ string) (string, error) {
+	return r.author, nil
+}
+
+func (r *fakeDeletePostRepository) DeletePost(_ context.Context, _, _ string) error {
+	r.called = true
+	return nil
+}
+
+// 他人の投稿なら削除せず、domain.ErrForbidden を返すことを確かめる。
+func TestDeletePostForbidden(t *testing.T) {
+	repo := &fakeDeletePostRepository{author: "other-id"}
+
+	svc := NewBoardService(repo)
+
+	err := svc.DeletePost(context.Background(), "post-id", "user-id")
+
+	if !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("err = %v, want domain.ErrForbidden", err)
+	}
+	if repo.called {
+		t.Error("他人の投稿なのに DeletePost を呼んでいる")
 	}
 }

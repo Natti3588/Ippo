@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -89,6 +88,28 @@ func (r *BoardRepository) GetPost(ctx context.Context, postID, viewerID string) 
 	}, nil
 }
 
+// GetPostAuthor は投稿を書いた人の ID を返し、存在しない投稿には domain.ErrNotFound を返す。
+func (r *BoardRepository) GetPostAuthor(ctx context.Context, postID string) (string, error) {
+	pID, err := toBinaryUUID(postID)
+	if err != nil {
+		return "", fmt.Errorf("投稿IDが不正: %w", err)
+	}
+
+	row, err := r.q.GetPostAuthor(ctx, pID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", fmt.Errorf("投稿が存在しません: %w", domain.ErrNotFound)
+		}
+		return "", err
+	}
+
+	author, err := uuid.FromBytes(row)
+	if err != nil {
+		return "", fmt.Errorf("投稿者IDの変換に失敗: %w", err)
+	}
+	return author.String(), nil
+}
+
 // ListTopics は既存のトピックを一覧として返す。
 func (r *BoardRepository) ListTopics(ctx context.Context) ([]domain.Topic, error) {
 	rows, err := r.q.ListTopics(ctx)
@@ -116,19 +137,19 @@ func (r *BoardRepository) ListPostsByTopic(ctx context.Context, topicID string, 
 		if err != nil {
 			return nil, err
 		}
-		return postsFromPopular(rows)
+		return postsFromTopic(rows)
 	case domain.SortNewest:
 		rows, err := r.q.ListPostsByTopicNewest(ctx, sqlcgen.ListPostsByTopicNewestParams{TopicID: id, ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromNewest(rows)
+		return postsFromTopic(rows)
 	case domain.SortOldest:
 		rows, err := r.q.ListPostsByTopicOldest(ctx, sqlcgen.ListPostsByTopicOldestParams{TopicID: id, ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromOldest(rows)
+		return postsFromTopic(rows)
 	default:
 		return nil, fmt.Errorf("未知の並び順: %q", sort)
 	}
@@ -147,19 +168,19 @@ func (r *BoardRepository) ListPosts(ctx context.Context, sort domain.SortOrder, 
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllPopular(rows)
+		return postsFromAll(rows)
 	case domain.SortNewest:
 		rows, err := r.q.ListPostsByNewest(ctx, sqlcgen.ListPostsByNewestParams{ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllNewest(rows)
+		return postsFromAll(rows)
 	case domain.SortOldest:
 		rows, err := r.q.ListPostsByOldest(ctx, sqlcgen.ListPostsByOldestParams{ViewerID: vID, Limit: limit, Offset: offset})
 		if err != nil {
 			return nil, err
 		}
-		return postsFromAllOldest(rows)
+		return postsFromAll(rows)
 	default:
 		return nil, fmt.Errorf("未知の並び順: %q", sort)
 	}
@@ -263,9 +284,8 @@ func (r *BoardRepository) DeleteLike(ctx context.Context, postID, authorID strin
 	return r.q.DeleteLike(ctx, sqlcgen.DeleteLikeParams{PostID: pID, AuthorID: aID})
 }
 
-// UpdatePost は投稿を編集する
-//
-// 他人の投稿には domain.ErrForbidden、存在しない投稿には domain.ErrNotFound を返す。
+// UpdatePost は投稿IDと投稿者IDの両方が一致する投稿を編集する。
+// 権限の判定は呼び出し元で事前に済ませている前提とする。
 func (r *BoardRepository) UpdatePost(ctx context.Context, postID, authorID, title, body string) (domain.Post, error) {
 	pID, err := toBinaryUUID(postID)
 	if err != nil {
@@ -275,18 +295,6 @@ func (r *BoardRepository) UpdatePost(ctx context.Context, postID, authorID, titl
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
 		return domain.Post{}, fmt.Errorf("投稿者IDが不正: %w", err)
-	}
-
-	owner, err := r.q.GetPostAuthor(ctx, pID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domain.Post{}, fmt.Errorf("投稿が存在しません: %w", domain.ErrNotFound)
-		}
-		return domain.Post{}, err
-	}
-
-	if !bytes.Equal(owner, aID) {
-		return domain.Post{}, fmt.Errorf("他人の投稿は編集できません: %w", domain.ErrForbidden)
 	}
 
 	updatedAt := time.Now().UTC().Truncate(time.Second)
@@ -304,9 +312,9 @@ func (r *BoardRepository) UpdatePost(ctx context.Context, postID, authorID, titl
 	return r.GetPost(ctx, postID, authorID)
 }
 
-// DeletePost は投稿を削除する。
-//
-// 他人の投稿には domain.ErrForbidden、存在しない投稿には domain.ErrNotFound を返す。
+// DeletePost は投稿IDと投稿者IDの両方が一致する投稿を削除し、
+// 対象がなければ domain.ErrNotFound を返す。
+// 権限の判定は呼び出し元で事前に済ませている前提とする。
 func (r *BoardRepository) DeletePost(ctx context.Context, postID, authorID string) error {
 	pID, err := toBinaryUUID(postID)
 	if err != nil {
@@ -316,18 +324,6 @@ func (r *BoardRepository) DeletePost(ctx context.Context, postID, authorID strin
 	aID, err := toBinaryUUID(authorID)
 	if err != nil {
 		return fmt.Errorf("投稿者IDが不正: %w", err)
-	}
-
-	owner, err := r.q.GetPostAuthor(ctx, pID)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("投稿が存在しません: %w", domain.ErrNotFound)
-		}
-		return err
-	}
-
-	if !bytes.Equal(owner, aID) {
-		return fmt.Errorf("他人の投稿: %w", domain.ErrForbidden)
 	}
 
 	n, err := r.q.DeletePost(ctx, sqlcgen.DeletePostParams{ID: pID, AuthorID: aID})

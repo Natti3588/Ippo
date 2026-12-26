@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -23,7 +22,7 @@ func NewMessageHandler(svc *service.MessageService, logger *slog.Logger) *Messag
 }
 
 func (h *MessageHandler) ConversationsList(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -37,11 +36,11 @@ func (h *MessageHandler) ConversationsList(w http.ResponseWriter, r *http.Reques
 		h.writeMessageError(w, r, err, learnerNotFound, "会話一覧の取得に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusOK, items)
+	writeJSON(w, r, h.logger, http.StatusOK, items)
 }
 
 func (h *MessageHandler) ConversationsUnreadCount(w http.ResponseWriter, r *http.Request) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -50,11 +49,11 @@ func (h *MessageHandler) ConversationsUnreadCount(w http.ResponseWriter, r *http
 		h.writeMessageError(w, r, err, learnerNotFound, "未読数の取得に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusOK, api.UnreadCount{Count: count})
+	writeJSON(w, r, h.logger, http.StatusOK, api.UnreadCount{Count: count})
 }
 
 func (h *MessageHandler) ConversationsGet(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -68,11 +67,11 @@ func (h *MessageHandler) ConversationsGet(w http.ResponseWriter, r *http.Request
 		h.writeMessageError(w, r, err, learnerNotFound, "会話状態の取得に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusOK, body)
+	writeJSON(w, r, h.logger, http.StatusOK, body)
 }
 
 func (h *MessageHandler) ConversationsListMessages(w http.ResponseWriter, r *http.Request, learnerID api.Uuid, params api.ConversationsListMessagesParams) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
@@ -93,16 +92,16 @@ func (h *MessageHandler) ConversationsListMessages(w http.ResponseWriter, r *htt
 		h.writeMessageError(w, r, err, learnerNotFound, "メッセージの取得に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusOK, body)
+	writeJSON(w, r, h.logger, http.StatusOK, body)
 }
 
 func (h *MessageHandler) ConversationsSendMessage(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
 	var req api.ConversationsSendMessageJSONRequestBody
-	if !h.decodeMessageRequest(w, r, "sendMessage", &req) {
+	if !decodeJSON(w, r, h.logger, "sendMessage", &req) {
 		return
 	}
 	message, err := h.svc.Send(r.Context(), user.Id, learnerID.String(), req.Body)
@@ -115,16 +114,16 @@ func (h *MessageHandler) ConversationsSendMessage(w http.ResponseWriter, r *http
 		h.writeMessageError(w, r, err, learnerNotFound, "メッセージの送信に失敗")
 		return
 	}
-	h.writeMessageJSON(w, r, http.StatusCreated, body)
+	writeJSON(w, r, h.logger, http.StatusCreated, body)
 }
 
 func (h *MessageHandler) ConversationsMarkRead(w http.ResponseWriter, r *http.Request, learnerID api.Uuid) {
-	user, ok := h.requireUser(w, r)
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
 	var req api.ConversationsMarkReadJSONRequestBody
-	if !h.decodeMessageRequest(w, r, "markRead", &req) {
+	if !decodeJSON(w, r, h.logger, "markRead", &req) {
 		return
 	}
 	if err := h.svc.MarkRead(r.Context(), user.Id, learnerID.String(), req.MessageId.String()); err != nil {
@@ -132,33 +131,6 @@ func (h *MessageHandler) ConversationsMarkRead(w http.ResponseWriter, r *http.Re
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// requireUser はログインしている学習者を返す。ログインしていなければ 401 を書き、false を返す。
-func (h *MessageHandler) requireUser(w http.ResponseWriter, r *http.Request) (domain.User, bool) {
-	user, ok := userFrom(r.Context())
-	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
-	}
-	return user, ok
-}
-
-// decodeMessageRequest は本文の JSON を読む。読めなければ 400 を書き、false を返す。
-func (h *MessageHandler) decodeMessageRequest(w http.ResponseWriter, r *http.Request, op string, req any) bool {
-	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", op)
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
-		return false
-	}
-	return true
-}
-
-func (h *MessageHandler) writeMessageJSON(w http.ResponseWriter, r *http.Request, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(value); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
 }
 
 // writeMessageError は会話とブロックのエラーを HTTP 応答に変換する。

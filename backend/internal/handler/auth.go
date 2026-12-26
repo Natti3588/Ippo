@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -23,9 +22,7 @@ func NewAuthHandler(svc *service.AuthService, logger *slog.Logger, secureCookie 
 
 func (h *AuthHandler) AuthSignup(w http.ResponseWriter, r *http.Request) {
 	var req api.AuthSignupJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "signup")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !decodeJSON(w, r, h.logger, "signup", &req) {
 		return
 	}
 
@@ -53,18 +50,12 @@ func (h *AuthHandler) AuthSignup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	setSessionCookie(w, sess.ID, h.secureCookie)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusCreated, apiUser)
 }
 
 func (h *AuthHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
 	var req api.AuthLoginJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "login")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !decodeJSON(w, r, h.logger, "login", &req) {
 		return
 	}
 
@@ -87,10 +78,7 @@ func (h *AuthHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	setSessionCookie(w, sess.ID, h.secureCookie)
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiUser)
 }
 
 func (h *AuthHandler) AuthLogout(w http.ResponseWriter, r *http.Request) {
@@ -107,9 +95,8 @@ func (h *AuthHandler) AuthLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) MeGet(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -120,23 +107,17 @@ func (h *AuthHandler) MeGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiUser)
 }
 
 func (h *AuthHandler) MeUpdate(w http.ResponseWriter, r *http.Request) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
 	var req api.MeUpdateJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		h.logger.InfoContext(r.Context(), "リクエストを解釈できません", "error", err, "op", "meUpdate")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "リクエストの形式が不正です")
+	if !decodeJSON(w, r, h.logger, "meUpdate", &req) {
 		return
 	}
 
@@ -159,8 +140,5 @@ func (h *AuthHandler) MeUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiUser); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiUser)
 }

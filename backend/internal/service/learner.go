@@ -85,8 +85,8 @@ func (s *LearnerService) UpdateMyProfile(ctx context.Context, userID string, goa
 // SearchLearners は学習目標を選んでいる学習者を、見ている学習者を除いてページ単位で返す。
 // 最終ページを超えた場合は、総ページ数を保ったまま空の一覧を返す。
 func (s *LearnerService) SearchLearners(ctx context.Context, viewerID, goalSlug string, page int32) (domain.LearnerPage, error) {
-	if page < 1 {
-		return domain.LearnerPage{}, &domain.InvalidInputError{Detail: "ページ番号の指定が不正です"}
+	if err := validatePage(page); err != nil {
+		return domain.LearnerPage{}, err
 	}
 
 	goals, err := s.repo.ListLearningGoals(ctx)

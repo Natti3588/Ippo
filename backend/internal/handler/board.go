@@ -30,11 +30,7 @@ func (h *BoardHandler) TopicsList(w http.ResponseWriter, r *http.Request) {
 	}
 	apiTopics := toAPITopics(topics)
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiTopics); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-		return
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiTopics)
 }
 
 func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, slug string, params api.TopicsListPostsParams) {
@@ -49,11 +45,6 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 {
-		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "listPosts")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
-		return
-	}
 
 	// 未ログインでも読める。その場合 likedByMe と isMine は false になる。
 	var viewerID string
@@ -63,6 +54,11 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 
 	pageData, err := h.svc.ListPostsByTopic(r.Context(), slug, sort, viewerID, page)
 	if err != nil {
+		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "listPosts")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "トピックが見つかりません")
 			return
@@ -79,10 +75,7 @@ func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, s
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, TotalPages: pageData.TotalPages}); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, api.PostPage{Items: items, TotalPages: pageData.TotalPages})
 }
 
 func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params api.PostsListParams) {
@@ -97,11 +90,6 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 	if params.Page != nil {
 		page = *params.Page
 	}
-	if page < 1 {
-		h.logger.InfoContext(r.Context(), "ページ番号の指定が不正です", "op", "postsList")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "ページ番号の指定が不正です")
-		return
-	}
 
 	// 未ログインでも読める。その場合 likedByMe と isMine は false になる。
 	var viewerID string
@@ -111,6 +99,11 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 
 	pageData, err := h.svc.ListPosts(r.Context(), sort, viewerID, page)
 	if err != nil {
+		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "postsList")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
 		h.logger.ErrorContext(r.Context(), "投稿一覧の取得に失敗", "error", err)
 		writeInternalServerError(r.Context(), w, h.logger)
 		return
@@ -123,10 +116,7 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(api.PostPage{Items: items, TotalPages: pageData.TotalPages}); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, api.PostPage{Items: items, TotalPages: pageData.TotalPages})
 }
 
 func (h *BoardHandler) PostsGet(w http.ResponseWriter, r *http.Request, postId api.Uuid) {
@@ -154,16 +144,13 @@ func (h *BoardHandler) PostsGet(w http.ResponseWriter, r *http.Request, postId a
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiPost); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiPost)
 }
 
 const postSizeError = "投稿データの容量が上限を超えています"
 
 // decodeBoardRequest は投稿やコメントのリクエストJSONを読み取る。
-// 読み取りに失敗した場合はエラー応答を書き込んだうえで false を返す。
+// 容量の上限を超えていれば 413、読めなければ 400 を書き、false を返す。
 func (h *BoardHandler) decodeBoardRequest(w http.ResponseWriter, r *http.Request, op, sizeError string, dst any) bool {
 	// JSON の末尾の空白も含めて、LimitBody が制限したリクエスト全体を読み取る。
 	body, err := io.ReadAll(r.Body)
@@ -183,9 +170,8 @@ func (h *BoardHandler) decodeBoardRequest(w http.ResponseWriter, r *http.Request
 }
 
 func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, slug string) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -217,17 +203,12 @@ func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(apiPost); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusCreated, apiPost)
 }
 
 func (h *BoardHandler) PostsLike(w http.ResponseWriter, r *http.Request, postId api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -245,9 +226,8 @@ func (h *BoardHandler) PostsLike(w http.ResponseWriter, r *http.Request, postId 
 }
 
 func (h *BoardHandler) PostsUnlike(w http.ResponseWriter, r *http.Request, postId api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -261,9 +241,8 @@ func (h *BoardHandler) PostsUnlike(w http.ResponseWriter, r *http.Request, postI
 }
 
 func (h *BoardHandler) PostsRemove(w http.ResponseWriter, r *http.Request, postId api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -285,9 +264,8 @@ func (h *BoardHandler) PostsRemove(w http.ResponseWriter, r *http.Request, postI
 }
 
 func (h *BoardHandler) PostsUpdate(w http.ResponseWriter, r *http.Request, postId api.Uuid) {
-	user, ok := userFrom(r.Context())
+	user, ok := requireUser(w, r, h.logger)
 	if !ok {
-		writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "ログインが必要です")
 		return
 	}
 
@@ -324,8 +302,5 @@ func (h *BoardHandler) PostsUpdate(w http.ResponseWriter, r *http.Request, postI
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(apiPost); err != nil {
-		h.logger.ErrorContext(r.Context(), "レスポンスの書き込みに失敗", "error", err)
-	}
+	writeJSON(w, r, h.logger, http.StatusOK, apiPost)
 }
