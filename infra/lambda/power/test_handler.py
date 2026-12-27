@@ -258,6 +258,17 @@ class PowerTest(unittest.TestCase):
 
         self.assert_all_called()
 
+    def test_restart_api_does_not_change_desired_count(self):
+        self.stubs["ecs"].add_response(
+            "update_service",
+            {},
+            {"cluster": "ippo", "service": "ippo-backend", "forceNewDeployment": True},
+        )
+
+        self.run_action("restart-api")
+
+        self.assert_all_called()
+
     def test_unknown_action(self):
         with self.assertRaises(ValueError):
             self.run_action("nope")
