@@ -91,6 +91,7 @@ resource "aws_lambda_function" "power" {
     variables = {
       "CLUSTER"         = aws_ecs_cluster.ippo.name
       "SERVICES"        = "${aws_ecs_service.backend.name},${aws_ecs_service.frontend.name}"
+      "API_SERVICE"     = aws_ecs_service.backend.name
       "DB_INSTANCE"     = aws_db_instance.db.identifier
       "NAT_INSTANCE_ID" = aws_instance.nat.id
       "ALARM_PREFIX"    = "ippo-"
@@ -161,4 +162,32 @@ resource "aws_iam_role_policy" "power_scheduler" {
 
   role   = aws_iam_role.power_scheduler.id
   policy = data.aws_iam_policy_document.power_scheduler.json
+}
+
+# ECS のタスクは、起動時の DB パスワードを使い続ける。
+# RDS のパスワード変更通知（RDS-EVENT-0016）を受けて、API を再起動する。
+resource "aws_cloudwatch_event_rule" "db_password_changed" {
+  name = "ippo-db-password-changed"
+
+  event_pattern = jsonencode({
+    source      = ["aws.rds"]
+    detail-type = ["RDS DB Instance Event"]
+    detail = {
+      EventID          = ["RDS-EVENT-0016"]
+      SourceIdentifier = [aws_db_instance.db.identifier]
+    }
+  })
+}
+
+resource "aws_cloudwatch_event_target" "restart_api" {
+  rule  = aws_cloudwatch_event_rule.db_password_changed.name
+  arn   = aws_lambda_function.power.arn
+  input = jsonencode({ action = "restart-api" })
+}
+
+resource "aws_lambda_permission" "db_password_changed" {
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.power.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.db_password_changed.arn
 }
