@@ -39,6 +39,7 @@ class PowerTest(unittest.TestCase):
         self.cfg = handler.Config(
             cluster="ippo",
             services=SERVICES,
+            api_service="ippo-backend",
             db_instance=DB,
             nat_instance_id=NAT,
             alarm_prefix="ippo-",
@@ -254,6 +255,17 @@ class PowerTest(unittest.TestCase):
 
         with self.assertRaises(RuntimeError):
             self.run_action("enable-alarms")
+
+        self.assert_all_called()
+
+    def test_restart_api_does_not_change_desired_count(self):
+        self.stubs["ecs"].add_response(
+            "update_service",
+            {},
+            {"cluster": "ippo", "service": "ippo-backend", "forceNewDeployment": True},
+        )
+
+        self.run_action("restart-api")
 
         self.assert_all_called()
 
