@@ -39,6 +39,7 @@ class PowerTest(unittest.TestCase):
         self.cfg = handler.Config(
             cluster="ippo",
             services=SERVICES,
+            api_service="ippo-backend",
             db_instance=DB,
             nat_instance_id=NAT,
             alarm_prefix="ippo-",

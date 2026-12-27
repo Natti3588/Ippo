@@ -15,6 +15,7 @@ ALARM_LIMIT_SECONDS = 600
 class Config:
     cluster: str
     services: list[str]
+    api_service: str
     db_instance: str
     nat_instance_id: str
     alarm_prefix: str
@@ -24,6 +25,7 @@ class Config:
         return cls(
             cluster=env["CLUSTER"],
             services=[s for s in env["SERVICES"].split(",") if s],
+            api_service=env["API_SERVICE"],
             db_instance=env["DB_INSTANCE"],
             nat_instance_id=env["NAT_INSTANCE_ID"],
             alarm_prefix=env["ALARM_PREFIX"],
@@ -60,6 +62,8 @@ def run(action, cfg, clients, function_name, sleep=time.sleep, clock=time.monoto
         done = power.stop()
     elif action == "enable-alarms":
         done = power.enable_alarms()
+    elif action == "restart-api":
+        done = power.restart_api()
     else:
         raise ValueError(f"unknown action: {action!r}")
     return {"action": action, "done": done}
@@ -107,6 +111,13 @@ class Power:
             raise RuntimeError(f"enabled alarm actions while still in ALARM: {err}") from err
         self.clients.cloudwatch.enable_alarm_actions(AlarmNames=names)
         return ["enable-alarms"]
+
+    def restart_api(self):
+        # desiredCount を渡さないので、停止中のサービスは止まったままになる。
+        self.clients.ecs.update_service(
+            cluster=self.cfg.cluster, service=self.cfg.api_service, forceNewDeployment=True
+        )
+        return ["restart-api"]
 
     def start_nat(self, done):
         state = self.nat_state()
