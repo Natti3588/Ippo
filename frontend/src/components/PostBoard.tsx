@@ -35,7 +35,7 @@ export function PostBoard({ slug }: { slug?: string }) {
   // 「すべて」のキーを "posts" と分けておく。all という slug のトピックと混ざらないように
   const { data, error, mutate } = useSWR(
     slug ? ["posts", slug, sort, page] : ["all-posts", sort, page],
-    () => (slug ? api.posts(slug, sort, page) : api.allPosts(sort, page)),
+    () => api.posts(sort, page, slug),
     { keepPreviousData: true },
   );
   const posts = data?.items;
