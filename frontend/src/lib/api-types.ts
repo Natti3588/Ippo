@@ -369,13 +369,13 @@ export interface paths {
         };
         /**
          * 投稿の一覧を取得する
-         * @description 指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 知らないトピックなら 400
+         * @description 指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 存在しないトピックなら 400
          */
         get: operations["Posts_list"];
         put?: never;
         /**
          * 投稿を作成する
-         * @description 知らないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す
+         * @description 存在しないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す
          */
         post: operations["Posts_create"];
         delete?: never;

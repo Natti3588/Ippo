@@ -12,7 +12,7 @@ namespace Topics {
 @route("/posts")
 namespace Posts {
   @summary("投稿の一覧を取得する")
-  @doc("指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 知らないトピックなら 400")
+  @doc("指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 存在しないトピックなら 400")
   @get
   @useAuth(NoAuth | SessionAuth)
   op list(...ListPostsQuery):
@@ -21,7 +21,7 @@ namespace Posts {
     | InternalServerErrorProblem;
 
   @summary("投稿を作成する")
-  @doc("知らないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す")
+  @doc("存在しないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す")
   @post
   @useAuth(SessionAuth)
   op create(@body request: CreatePostRequest):

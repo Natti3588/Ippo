@@ -12,7 +12,7 @@ import (
 	"github.com/Natti3588/Ippo/backend/internal/service"
 )
 
-// topicNotFound は知らないトピックを指定されたときに 400 で返す文。
+// topicNotFound は存在しないトピックが指定されたときに 400 で返すメッセージ。
 const topicNotFound = "トピックが見つかりません"
 
 type BoardHandler struct {
