@@ -12,6 +12,9 @@ import (
 	"github.com/Natti3588/Ippo/backend/internal/service"
 )
 
+// topicNotFound は知らないトピックを指定されたときに 400 で返す文。
+const topicNotFound = "トピックが見つかりません"
+
 type BoardHandler struct {
 	svc    *service.BoardService
 	logger *slog.Logger
@@ -33,51 +36,6 @@ func (h *BoardHandler) TopicsList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, h.logger, http.StatusOK, apiTopics)
 }
 
-func (h *BoardHandler) TopicsListPosts(w http.ResponseWriter, r *http.Request, slug string, params api.TopicsListPostsParams) {
-	sort, ok := toDomainSortOrder(params.Sort)
-	if !ok {
-		h.logger.InfoContext(r.Context(), "並び順の指定が不正です", "op", "listPosts")
-		writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, "並び順の指定が不正です")
-		return
-	}
-
-	page := int32(1)
-	if params.Page != nil {
-		page = *params.Page
-	}
-
-	// 未ログインでも読める。その場合 likedByMe と isMine は false になる。
-	var viewerID string
-	if user, ok := userFrom(r.Context()); ok {
-		viewerID = user.Id
-	}
-
-	pageData, err := h.svc.ListPostsByTopic(r.Context(), slug, sort, viewerID, page)
-	if err != nil {
-		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
-			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "listPosts")
-			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
-			return
-		}
-		if errors.Is(err, domain.ErrNotFound) {
-			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "トピックが見つかりません")
-			return
-		}
-		h.logger.ErrorContext(r.Context(), "投稿一覧の取得に失敗", "error", err, "slug", slug)
-		writeInternalServerError(r.Context(), w, h.logger)
-		return
-	}
-
-	items, err := toAPIPostSummaries(pageData.Items, viewerID)
-	if err != nil {
-		h.logger.ErrorContext(r.Context(), "投稿要約の変換に失敗", "error", err)
-		writeInternalServerError(r.Context(), w, h.logger)
-		return
-	}
-
-	writeJSON(w, r, h.logger, http.StatusOK, api.PostPage{Items: items, TotalPages: pageData.TotalPages})
-}
-
 func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params api.PostsListParams) {
 	sort, ok := toDomainSortOrder(params.Sort)
 	if !ok {
@@ -97,11 +55,22 @@ func (h *BoardHandler) PostsList(w http.ResponseWriter, r *http.Request, params 
 		viewerID = user.Id
 	}
 
-	pageData, err := h.svc.ListPosts(r.Context(), sort, viewerID, page)
+	var pageData domain.PostPage
+	var err error
+	if params.Topic != nil {
+		pageData, err = h.svc.ListPostsByTopic(r.Context(), *params.Topic, sort, viewerID, page)
+	} else {
+		pageData, err = h.svc.ListPosts(r.Context(), sort, viewerID, page)
+	}
 	if err != nil {
 		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
 			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "postsList")
 			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, e.Detail)
+			return
+		}
+		if errors.Is(err, domain.ErrNotFound) {
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "postsList")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, topicNotFound)
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "投稿一覧の取得に失敗", "error", err)
@@ -169,18 +138,18 @@ func (h *BoardHandler) decodeBoardRequest(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, slug string) {
+func (h *BoardHandler) PostsCreate(w http.ResponseWriter, r *http.Request) {
 	user, ok := requireUser(w, r, h.logger)
 	if !ok {
 		return
 	}
 
-	var req api.TopicsCreatePostJSONRequestBody
+	var req api.PostsCreateJSONRequestBody
 	if !h.decodeBoardRequest(w, r, "createPost", postSizeError, &req) {
 		return
 	}
 
-	post, err := h.svc.CreatePost(r.Context(), slug, user, req.Title, req.Body)
+	post, err := h.svc.CreatePost(r.Context(), req.Topic, user, req.Title, req.Body)
 	if err != nil {
 		if e, ok := errors.AsType[*domain.InvalidInputError](err); ok {
 			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "createPost")
@@ -188,10 +157,11 @@ func (h *BoardHandler) TopicsCreatePost(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		if errors.Is(err, domain.ErrNotFound) {
-			writeProblem(r.Context(), w, h.logger, http.StatusNotFound, "トピックが見つかりません")
+			h.logger.InfoContext(r.Context(), "入力が不正", "error", err, "op", "createPost")
+			writeProblem(r.Context(), w, h.logger, http.StatusBadRequest, topicNotFound)
 			return
 		}
-		h.logger.ErrorContext(r.Context(), "投稿の作成に失敗", "error", err, "slug", slug)
+		h.logger.ErrorContext(r.Context(), "投稿の作成に失敗", "error", err, "slug", req.Topic)
 		writeInternalServerError(r.Context(), w, h.logger)
 		return
 	}
