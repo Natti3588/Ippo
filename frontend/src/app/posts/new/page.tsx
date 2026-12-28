@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/problem";
 import { PostEditor, type PostEditorHandle } from "@/components/PostEditor";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { showToast } from "@/lib/toast";
-import { BOARD_HREF } from "@/lib/topics";
+import { boardHref } from "@/lib/topics";
 
 type FormValues = {
   topic: string;
@@ -31,8 +31,7 @@ function NewPost() {
 
   // 来たときに ?topic= が付いていれば、そのトピックへ戻す。
   // 付いていなければ、すべての投稿の一覧へ。
-  const fromTopic = params.get("topic");
-  const backHref = fromTopic ? `/topics/${fromTopic}` : BOARD_HREF;
+  const backHref = boardHref({ topic: params.get("topic") ?? undefined });
 
   const form = useForm<FormValues>({
     mode: "onBlur",

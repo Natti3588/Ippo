@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { PostSummary } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { boardHref } from "@/lib/topics";
 import { Markdown } from "@/components/Markdown";
 
 export function PostItem({
@@ -26,7 +27,7 @@ export function PostItem({
       {(showTopic || post.isMine) && (
         <div className="flex items-center gap-3 text-sm">
           {showTopic && (
-            <Link href={`/topics/${post.topic.slug}`} className="text-secondary hover:underline">
+            <Link href={boardHref({ topic: post.topic.slug })} className="text-secondary hover:underline">
               {post.topic.name}
             </Link>
           )}

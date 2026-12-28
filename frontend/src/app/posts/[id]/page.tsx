@@ -11,7 +11,7 @@ import { api, type Post } from "@/lib/api";
 import { ApiError } from "@/lib/problem";
 import { formatDateTime } from "@/lib/format";
 import { safeNextPath } from "@/lib/next-path";
-import { BOARD_HREF } from "@/lib/topics";
+import { BOARD_HREF, boardHref } from "@/lib/topics";
 import { showToast } from "@/lib/toast";
 import { CommentSection } from "@/components/CommentSection";
 import { Markdown } from "@/components/Markdown";
@@ -20,15 +20,13 @@ import { StudyAside } from "@/components/StudyAside";
 
 // 来た一覧へ戻す。分からないとき（URL を直接開いたなど）は投稿のトピックへ
 function backLink(from: string, topic: Post["topic"]) {
-  const topicPath = `/topics/${topic.slug}`;
-  // "/posts/…"（詳細ページ）まで当たらないよう、「すべて」の一覧だけを見る
-  if (from === "/posts" || from.startsWith("/posts?")) {
-    return { href: from, label: "すべての投稿" };
+  const [path, query] = from.split("?");
+  if (path === BOARD_HREF) {
+    const fromTopic = new URLSearchParams(query).get("topic");
+    if (!fromTopic) return { href: from, label: "すべての投稿" };
+    if (fromTopic === topic.slug) return { href: from, label: topic.name };
   }
-  if (from === topicPath || from.startsWith(`${topicPath}?`)) {
-    return { href: from, label: topic.name };
-  }
-  return { href: topicPath, label: topic.name };
+  return { href: boardHref({ topic: topic.slug }), label: topic.name };
 }
 
 export default function PostDetailPage() {

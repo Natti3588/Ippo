@@ -9,6 +9,7 @@ import { api, type PostSummary, type SortOrder } from "@/lib/api";
 import { ApiError } from "@/lib/problem";
 import { useAuth } from "@/lib/auth";
 import { showToast } from "@/lib/toast";
+import { boardHref } from "@/lib/topics";
 import { TopicNav } from "@/components/TopicNav";
 import { PostItem } from "@/components/PostItem";
 import { Pagination } from "@/components/Pagination";
@@ -18,9 +19,15 @@ import { StudyAside } from "@/components/StudyAside";
 
 const SORTS: SortOrder[] = ["popular", "newest", "oldest"];
 
-// 投稿の一覧。slug があればそのトピック、なければすべてのトピック。
+// 投稿の一覧。URL に ?topic= があればそのトピック、なければすべてのトピック。
 // useSearchParams を使うので、呼ぶ側で Suspense に包む
-export function PostBoard({ slug }: { slug?: string }) {
+export function PostBoard() {
+  const slug = useSearchParams().get("topic") || undefined;
+  // key を付けて、トピックを変えたら作り直す。前のトピックの投稿やエラーを残さない
+  return <PostList key={slug ?? ""} slug={slug} />;
+}
+
+function PostList({ slug }: { slug?: string }) {
   const params = useSearchParams();
 
   // URL に知らない値が入っていたら既定に戻す
@@ -43,8 +50,6 @@ export function PostBoard({ slug }: { slug?: string }) {
   // 見出しは読み上げ用。どのトピックかはタブで見える
   const { data: topics } = useSWR("topics", () => api.topics());
   const heading = slug ? topics?.find((t) => t.slug === slug)?.name : "すべての投稿";
-
-  const basePath = slug ? `/topics/${slug}` : "/posts";
 
   // ログインのあとに、並び順とページも含めて同じ場所へ戻す
   const pathname = usePathname();
@@ -157,7 +162,7 @@ export function PostBoard({ slug }: { slug?: string }) {
           <Pagination
             page={page}
             totalPages={data.totalPages}
-            getPageHref={(p) => `${basePath}?sort=${sort}&page=${p}`}
+            getPageHref={(p) => boardHref({ topic: slug, sort, page: p })}
           />
         )}
       </div>

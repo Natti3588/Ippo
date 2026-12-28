@@ -1,7 +1,8 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
@@ -16,11 +17,6 @@ export function Header() {
   const unread = useUnreadCount();
   const menuLabel = unread ? `メニュー、未読のある会話 ${unread}件` : "メニュー";
   const router = useRouter();
-
-  // トピックの画面から投稿するときは、そのトピックを選んだ状態で投稿の画面を開く
-  const params = useParams();
-  const slug = typeof params?.slug === "string" ? params.slug : null;
-  const newPostHref = slug ? `/posts/new?topic=${encodeURIComponent(slug)}` : "/posts/new";
 
   async function logout() {
     try {
@@ -64,7 +60,9 @@ export function Header() {
         {/* ログインを確かめているあいだは出さない。出してから消すとちらつく */}
         {user === undefined ? null : user ? (
           <div className="flex items-center gap-2">
-            <Button label="投稿する" href={newPostHref} variant="primary" />
+            <Suspense>
+              <NewPostButton />
+            </Suspense>
             <div className="relative">
               <DropdownMenu
                 presentation="adaptive"
@@ -103,6 +101,15 @@ export function Header() {
       </div>
     </header>
   );
+}
+
+// 掲示板でトピックを選んでいるときは、そのトピックを選んだ状態で投稿の画面を開く
+function NewPostButton() {
+  const pathname = usePathname();
+  const topic = useSearchParams().get("topic");
+  const href =
+    pathname === BOARD_HREF && topic ? `/posts/new?topic=${encodeURIComponent(topic)}` : "/posts/new";
+  return <Button label="投稿する" href={href} variant="primary" />;
 }
 
 function UnreadBadge({ count }: { count: number | undefined }) {

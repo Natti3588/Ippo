@@ -1,12 +1,8 @@
 import { Suspense } from "react";
 import { PostBoard } from "@/components/PostBoard";
 
-/**
- * すべてのトピックの投稿一覧。
- *
- * トピックごとの一覧と同じ部品を、slug を渡さずに使う。
- */
-export default function AllPostsPage() {
+/** 投稿の一覧。?topic= があれば、そのトピックの投稿だけを出す。 */
+export default function PostsPage() {
   // PostBoard は useSearchParams を使うので Suspense で包む。
   return (
     <Suspense>
