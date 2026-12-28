@@ -367,10 +367,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description すべてのトピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目 */
+        /**
+         * 投稿の一覧を取得する
+         * @description 指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 知らないトピックなら 400
+         */
         get: operations["Posts_list"];
         put?: never;
-        post?: never;
+        /**
+         * 投稿を作成する
+         * @description 知らないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す
+         */
+        post: operations["Posts_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -460,24 +467,6 @@ export interface paths {
         get: operations["Topics_list"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/topics/{slug}/posts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description トピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目 */
-        get: operations["Topics_listPosts"];
-        put?: never;
-        /** @description トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。 */
-        post: operations["Topics_createPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -594,6 +583,8 @@ export interface components {
         };
         /** @description 投稿の作成リクエスト */
         CreatePostRequest: {
+            /** @description 投稿先のトピックの `slug` */
+            topic: string;
             title: string;
             body: string;
         };
@@ -901,7 +892,7 @@ export interface components {
             /** @description 自己紹介。 前後の空白を除いて保存する。 空文字なら、書いていない状態にする */
             bio: string;
         };
-        /** @description 投稿の編集。 決まりは作成と同じ */
+        /** @description 投稿の編集。 決まりは作成と同じ。 トピックは変えられない */
         UpdatePostRequest: {
             title: string;
             body: string;
@@ -944,6 +935,8 @@ export interface components {
         "ListPostsQuery.page": number;
         /** @description 投稿一覧の並び順 */
         "ListPostsQuery.sort": components["schemas"]["SortOrder"];
+        /** @description 絞り込むトピックの `slug`。 付けなければ、すべてのトピックの投稿を返す */
+        "ListPostsQuery.topic": string;
         /** @description 探す学習目標の `slug` */
         "SearchLearnersQuery.goal": string;
         /** @description ページ番号。 1 から始まる。 範囲外なら items は空 */
@@ -2094,6 +2087,8 @@ export interface operations {
     Posts_list: {
         parameters: {
             query?: {
+                /** @description 絞り込むトピックの `slug`。 付けなければ、すべてのトピックの投稿を返す */
+                topic?: components["parameters"]["ListPostsQuery.topic"];
                 /** @description 投稿一覧の並び順 */
                 sort?: components["parameters"]["ListPostsQuery.sort"];
                 /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
@@ -2116,6 +2111,66 @@ export interface operations {
             };
             /** @description 入力が不正 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description サーバーで問題が起きた */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    Posts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description The request has succeeded and a new resource has been created as a result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description 入力が不正 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 認証が必要 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 送信したデータが上限を超えている */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2563,131 +2618,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Topic"][];
-                };
-            };
-            /** @description サーバーで問題が起きた */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    Topics_listPosts: {
-        parameters: {
-            query?: {
-                /** @description 投稿一覧の並び順 */
-                sort?: components["parameters"]["ListPostsQuery.sort"];
-                /** @description ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる */
-                page?: components["parameters"]["ListPostsQuery.page"];
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The request has succeeded. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PostPage"];
-                };
-            };
-            /** @description 入力が不正 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description 対象が存在しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description サーバーで問題が起きた */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    Topics_createPost: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePostRequest"];
-            };
-        };
-        responses: {
-            /** @description The request has succeeded and a new resource has been created as a result. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Post"];
-                };
-            };
-            /** @description 入力が不正 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description 認証が必要 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description 対象が存在しない */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description 送信したデータが上限を超えている */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description サーバーで問題が起きた */

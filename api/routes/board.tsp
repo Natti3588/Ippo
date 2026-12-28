@@ -7,38 +7,28 @@ namespace Topics {
   @doc("トピックの一覧を取得する")
   @get
   op list(): Topic[] | InternalServerErrorProblem;
-
-  @doc("トピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目")
-  @route("{slug}/posts")
-  @get
-  @useAuth(NoAuth | SessionAuth)
-  op listPosts(@path slug: string, ...ListPostsQuery):
-    | PostPage
-    | BadRequestProblem
-    | NotFoundProblem
-    | InternalServerErrorProblem;
-
-  @doc("トピックに投稿する。送信する JSON 全体が 256 KiB を超えると 413 を返す。")
-  @route("{slug}/posts")
-  @post
-  @useAuth(SessionAuth)
-  op createPost(@path slug: string, @body request: CreatePostRequest):
-    | (CreatedResponse & Body<Post>)
-    | BadRequestProblem
-    | UnauthorizedProblem
-    | NotFoundProblem
-    | ContentTooLargeProblem
-    | InternalServerErrorProblem;
 }
 
 @route("/posts")
 namespace Posts {
-  @doc("すべてのトピックの投稿を、指定された並び順で10件ずつ取得する。 既定は人気順の1ページ目")
+  @summary("投稿の一覧を取得する")
+  @doc("指定された並び順で10件ずつ返す。 既定は、すべてのトピックの人気順の1ページ目。 知らないトピックなら 400")
   @get
   @useAuth(NoAuth | SessionAuth)
   op list(...ListPostsQuery):
     | PostPage
     | BadRequestProblem
+    | InternalServerErrorProblem;
+
+  @summary("投稿を作成する")
+  @doc("知らないトピックなら 400。 送信する JSON 全体が 256 KiB を超えると 413 を返す")
+  @post
+  @useAuth(SessionAuth)
+  op create(@body request: CreatePostRequest):
+    | (CreatedResponse & Body<Post>)
+    | BadRequestProblem
+    | UnauthorizedProblem
+    | ContentTooLargeProblem
     | InternalServerErrorProblem;
 
   @doc("投稿を1件取得する。 本文は全文を返す")
