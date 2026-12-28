@@ -32,7 +32,7 @@ function backLink(from: string, topic: Post["topic"]) {
 export default function PostDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  // 誰でも書き換えられる値なので、サイトの中の道だけを通す
+  // 誰でも書き換えられる値なので、サイト内のパスだけを通す
   const from = safeNextPath(useSearchParams().get("from"));
   const { data: post, error } = useSWR(["post", id], () => api.post(id));
 
