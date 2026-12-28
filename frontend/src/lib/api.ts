@@ -54,7 +54,7 @@ export type WeeklyRanking = Schemas["WeeklyRanking"];
 export type RankingEntry = Schemas["RankingEntry"];
 // 並び順はスキーマに名前がないので、一覧の API のクエリから取り出す
 export type SortOrder = NonNullable<
-  NonNullable<paths["/topics/{slug}/posts"]["get"]["parameters"]["query"]>["sort"]
+  NonNullable<paths["/posts"]["get"]["parameters"]["query"]>["sort"]
 >;
 
 export const api = {
@@ -155,21 +155,18 @@ export const api = {
 
   topics: () => request<Topic[]>("/topics"),
 
-  posts: (slug: string, sort: SortOrder = "popular", page = 1) =>
+  // topic には slug を渡す。渡さなければ、すべてのトピックの投稿を返す
+  posts: (sort: SortOrder = "popular", page = 1, topic?: string) =>
     request<PostPage>(
-      `/topics/${encodeURIComponent(slug)}/posts?sort=${sort}&page=${page}`,
+      `/posts?sort=${sort}&page=${page}${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`,
     ),
-
-  // すべてのトピックの投稿
-  allPosts: (sort: SortOrder = "popular", page = 1) =>
-    request<PostPage>(`/posts?sort=${sort}&page=${page}`),
 
   post: (postId: string) => request<Post>(`/posts/${encodeURIComponent(postId)}`),
 
-  createPost: (slug: string, title: string, body: string) =>
-    request<Post>(`/topics/${encodeURIComponent(slug)}/posts`, {
+  createPost: (topic: string, title: string, body: string) =>
+    request<Post>("/posts", {
       method: "POST",
-      body: JSON.stringify({ title, body }),
+      body: JSON.stringify({ topic, title, body }),
     }),
 
   updatePost: (postId: string, title: string, body: string) =>

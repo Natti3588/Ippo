@@ -101,6 +101,9 @@ model PostPage {
 
 @doc("投稿の作成リクエスト")
 model CreatePostRequest {
+  @doc("投稿先のトピックの `slug`")
+  topic: string;
+
   @minLength(1)
   @maxLength(100)
   title: string;
@@ -110,8 +113,8 @@ model CreatePostRequest {
   body: string;
 }
 
-@doc("投稿の編集。 決まりは作成と同じ")
-model UpdatePostRequest is CreatePostRequest;
+@doc("投稿の編集。 決まりは作成と同じ。 トピックは変えられない")
+model UpdatePostRequest is OmitProperties<CreatePostRequest, "topic">;
 
 @doc("掲示板の投稿に付いたコメント")
 model Comment {
@@ -171,8 +174,12 @@ enum SortOrder {
   oldest,
 }
 
-@doc("投稿一覧の並び順とページ")
+@doc("投稿一覧のトピックと並び順とページ")
 model ListPostsQuery {
+  @doc("絞り込むトピックの `slug`。 付けなければ、すべてのトピックの投稿を返す")
+  @query
+  topic?: string;
+
   @doc("投稿一覧の並び順")
   @query
   sort?: SortOrder = SortOrder.popular;

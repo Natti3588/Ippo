@@ -5,7 +5,7 @@ import useSWR from "swr";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { api } from "@/lib/api";
-import { BOARD_HREF } from "@/lib/topics";
+import { BOARD_HREF, boardHref } from "@/lib/topics";
 import { PageColumns } from "@/components/PageColumns";
 import { StudyAside } from "@/components/StudyAside";
 
@@ -106,7 +106,7 @@ export default function HomePage() {
               {topics?.map((t) => (
                 <Link
                   key={t.slug}
-                  href={`/topics/${t.slug}`}
+                  href={boardHref({ topic: t.slug })}
                   className="flex items-center justify-between border-t border-border py-3 font-bold first:border-t-0 hover:text-secondary"
                 >
                   {t.name}

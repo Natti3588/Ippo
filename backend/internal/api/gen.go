@@ -149,6 +149,9 @@ type CreateCommentRequest struct {
 type CreatePostRequest struct {
 	Body  string `json:"body"`
 	Title string `json:"title"`
+
+	// Topic 投稿先のトピックの `slug`
+	Topic string `json:"topic"`
 }
 
 // CurrentUser ログイン中のユーザーの情報
@@ -457,7 +460,7 @@ type UpdateMyProfileRequest struct {
 	Goals []string `json:"goals"`
 }
 
-// UpdatePostRequest 投稿の編集。 決まりは作成と同じ
+// UpdatePostRequest 投稿の編集。 決まりは作成と同じ。 トピックは変えられない
 type UpdatePostRequest struct {
 	Body  string `json:"body"`
 	Title string `json:"title"`
@@ -502,6 +505,9 @@ type ListPostsQueryPage = int32
 // ListPostsQuerySort ソート順
 type ListPostsQuerySort = SortOrder
 
+// ListPostsQueryTopic defines model for ListPostsQuery.topic.
+type ListPostsQueryTopic = string
+
 // SearchLearnersQueryGoal defines model for SearchLearnersQuery.goal.
 type SearchLearnersQueryGoal = string
 
@@ -528,6 +534,9 @@ type ConversationsListMessagesParams struct {
 
 // PostsListParams defines parameters for PostsList.
 type PostsListParams struct {
+	// Topic 絞り込むトピックの `slug`。 付けなければ、すべてのトピックの投稿を返す
+	Topic *ListPostsQueryTopic `form:"topic,omitempty" json:"topic,omitempty"`
+
 	// Sort 投稿一覧の並び順
 	Sort *ListPostsQuerySort `form:"sort,omitempty" json:"sort,omitempty"`
 
@@ -539,15 +548,6 @@ type PostsListParams struct {
 type PostsListCommentsParams struct {
 	// Page ページ番号（1始まり）。総ページ数を超えると items は空になる
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
-}
-
-// TopicsListPostsParams defines parameters for TopicsListPosts.
-type TopicsListPostsParams struct {
-	// Sort 投稿一覧の並び順
-	Sort *ListPostsQuerySort `form:"sort,omitempty" json:"sort,omitempty"`
-
-	// Page ページ番号（1始まり・1ページ10件）。 totalPages を超えると items は空になる
-	Page *ListPostsQueryPage `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // AuthLoginJSONRequestBody defines body for AuthLogin for application/json ContentType.
@@ -571,14 +571,14 @@ type ConversationsMarkReadJSONRequestBody = MarkReadRequest
 // ProfileUpdateJSONRequestBody defines body for ProfileUpdate for application/json ContentType.
 type ProfileUpdateJSONRequestBody = UpdateMyProfileRequest
 
+// PostsCreateJSONRequestBody defines body for PostsCreate for application/json ContentType.
+type PostsCreateJSONRequestBody = CreatePostRequest
+
 // PostsUpdateJSONRequestBody defines body for PostsUpdate for application/json ContentType.
 type PostsUpdateJSONRequestBody = UpdatePostRequest
 
 // PostsCreateCommentJSONRequestBody defines body for PostsCreateComment for application/json ContentType.
 type PostsCreateCommentJSONRequestBody = CreateCommentRequest
-
-// TopicsCreatePostJSONRequestBody defines body for TopicsCreatePost for application/json ContentType.
-type TopicsCreatePostJSONRequestBody = CreatePostRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -651,9 +651,12 @@ type ServerInterface interface {
 
 	// (PUT /me/study/today)
 	StudyRecordToday(w http.ResponseWriter, r *http.Request)
-
+	// PostsList 投稿の一覧を取得する
 	// (GET /posts)
 	PostsList(w http.ResponseWriter, r *http.Request, params PostsListParams)
+	// PostsCreate 投稿を作成する
+	// (POST /posts)
+	PostsCreate(w http.ResponseWriter, r *http.Request)
 
 	// (DELETE /posts/{postId})
 	PostsRemove(w http.ResponseWriter, r *http.Request, postId Uuid)
@@ -681,12 +684,6 @@ type ServerInterface interface {
 
 	// (GET /topics)
 	TopicsList(w http.ResponseWriter, r *http.Request)
-
-	// (GET /topics/{slug}/posts)
-	TopicsListPosts(w http.ResponseWriter, r *http.Request, slug string, params TopicsListPostsParams)
-
-	// (POST /topics/{slug}/posts)
-	TopicsCreatePost(w http.ResponseWriter, r *http.Request, slug string)
 	// UploadsCreate 掲示板の画像を1枚保存する
 	// (POST /uploads)
 	UploadsCreate(w http.ResponseWriter, r *http.Request)
@@ -1201,6 +1198,19 @@ func (siw *ServerInterfaceWrapper) PostsList(w http.ResponseWriter, r *http.Requ
 	// Parameter object where we will unmarshal all parameters from the context
 	var params PostsListParams
 
+	// ------------- Optional query parameter "topic" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "topic", r.URL.Query(), &params.Topic, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "topic"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "topic", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "sort" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", false, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "", Format: ""})
@@ -1229,6 +1239,20 @@ func (siw *ServerInterfaceWrapper) PostsList(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostsCreate operation middleware
+func (siw *ServerInterfaceWrapper) PostsCreate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostsCreate(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1464,87 +1488,6 @@ func (siw *ServerInterfaceWrapper) TopicsList(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// TopicsListPosts operation middleware
-func (siw *ServerInterfaceWrapper) TopicsListPosts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "slug" -------------
-	var slug string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params TopicsListPostsParams
-
-	// ------------- Optional query parameter "sort" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", false, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", false, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TopicsListPosts(w, r, slug, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// TopicsCreatePost operation middleware
-func (siw *ServerInterfaceWrapper) TopicsCreatePost(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "slug" -------------
-	var slug string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TopicsCreatePost(w, r, slug)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // UploadsCreate operation middleware
 func (siw *ServerInterfaceWrapper) UploadsCreate(w http.ResponseWriter, r *http.Request) {
 
@@ -1703,6 +1646,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/study", wrapper.StudyGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/study/today", wrapper.StudyRecordToday)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts", wrapper.PostsList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/posts", wrapper.PostsCreate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsRemove)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsGet)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}", wrapper.PostsUpdate)
@@ -1712,8 +1656,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/posts/{postId}/like", wrapper.PostsLike)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ranking", wrapper.RankingGet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/topics", wrapper.TopicsList)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/topics/{slug}/posts", wrapper.TopicsListPosts)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/topics/{slug}/posts", wrapper.TopicsCreatePost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/uploads", wrapper.UploadsCreate)
 
 	return m
