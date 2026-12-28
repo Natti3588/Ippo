@@ -5,6 +5,11 @@ export default function config(phase: string): NextConfig {
   return {
     output: "standalone",
 
+    // トピック別の一覧は、以前 /topics/study-method のような URL だった。共有済みのリンクを新しい URL へ移す
+    async redirects() {
+      return [{ source: "/topics/:slug", destination: "/posts?topic=:slug", permanent: true }];
+    },
+
     // /api を Go へ取り次ぐのは開発のときだけ。本番では ALB が /api/* を Go へ送る。
     // 本番に残すと、ALB のルールを間違えたときに Next.js が localhost:8080 へ取り次ごうとして
     // 失敗し、どこが悪いのか分かりにくくなる。
