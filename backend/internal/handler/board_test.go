@@ -22,7 +22,7 @@ func TestPostRequestLimits(t *testing.T) {
 	longPost := `{"title":"title","body":"` + strings.Repeat("あ", 15001) + `"}`
 	atLimit := longPost + strings.Repeat(" ", maxRequestBodyBytes-len(longPost))
 	for _, route := range []struct{ method, path string }{
-		{http.MethodPost, "/api/topics/test/posts"},
+		{http.MethodPost, "/api/posts"},
 		{http.MethodPut, "/api/posts/9d94ddc0-02b5-43f1-96fc-80d3bd01c11c"},
 	} {
 		for _, tc := range []struct {
