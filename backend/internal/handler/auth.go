@@ -71,7 +71,7 @@ func (h *AuthHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
 		if e, ok := errors.AsType[*domain.TooManyAttemptsError](err); ok {
 			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds()))))
 			writeProblem(r.Context(), w, h.logger, http.StatusTooManyRequests,
-				fmt.Sprintf("ログインの失敗が続いたため、一時的に受け付けていません。約%d分後にもう一度お試しください", int(math.Ceil(e.RetryAfter.Minutes()))))
+				fmt.Sprintf("ログインの失敗が続いたため、一時的に受け付けていません。%d分後にもう一度お試しください", int(math.Ceil(e.RetryAfter.Minutes()))))
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "ログインに失敗", "error", err)
