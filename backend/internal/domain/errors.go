@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var (
 	// ErrNotFoundは対象が存在しないことを表す
@@ -35,3 +38,10 @@ func (e *InvalidInputError) Error() string { return e.Detail }
 // Is は errors.Is(err, ErrInvalidInput) を真にする。
 // これにより、種類だけを見たい呼び出し側は従来どおりセンチネルで判定できる。
 func (e *InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
+
+// TooManyAttemptsError は、失敗が続いて受け付けられないことと、次に試せるまでの時間を表す。
+type TooManyAttemptsError struct {
+	RetryAfter time.Duration
+}
+
+func (e *TooManyAttemptsError) Error() string { return "too many attempts" }
