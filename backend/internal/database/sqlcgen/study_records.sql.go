@@ -53,7 +53,6 @@ func (q *Queries) CreateStudyRecord(ctx context.Context, arg CreateStudyRecordPa
 
 const getWeeklyRankingEntry = `-- name: GetWeeklyRankingEntry :one
 SELECT
-  u.id,
   u.display_name,
   COUNT(*) AS weekly_days,
   (
@@ -75,7 +74,6 @@ type GetWeeklyRankingEntryParams struct {
 }
 
 type GetWeeklyRankingEntryRow struct {
-	ID          []byte
 	DisplayName string
 	WeeklyDays  int64
 	TotalDays   int64
@@ -84,12 +82,7 @@ type GetWeeklyRankingEntryRow struct {
 func (q *Queries) GetWeeklyRankingEntry(ctx context.Context, arg GetWeeklyRankingEntryParams) (GetWeeklyRankingEntryRow, error) {
 	row := q.db.QueryRowContext(ctx, getWeeklyRankingEntry, arg.UserID, arg.WeekStart, arg.WeekEnd)
 	var i GetWeeklyRankingEntryRow
-	err := row.Scan(
-		&i.ID,
-		&i.DisplayName,
-		&i.WeeklyDays,
-		&i.TotalDays,
-	)
+	err := row.Scan(&i.DisplayName, &i.WeeklyDays, &i.TotalDays)
 	return i, err
 }
 
