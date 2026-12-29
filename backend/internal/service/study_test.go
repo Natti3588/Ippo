@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -257,6 +258,10 @@ type fakeStudyRepository struct {
 	weekEnd    time.Time
 	entries    []domain.RankingEntry
 	rankingErr error
+	limit      int32
+	mine       domain.RankingEntry
+	mineErr    error
+	foundID    string
 }
 
 func (r *fakeStudyRepository) CreateStudyRecord(_ context.Context, _ string, studiedOn time.Time) error {
@@ -269,10 +274,16 @@ func (r *fakeStudyRepository) ListStudyDates(_ context.Context, _ string) ([]tim
 	return r.dates, nil
 }
 
-func (r *fakeStudyRepository) ListWeeklyRanking(_ context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error) {
+func (r *fakeStudyRepository) ListWeeklyRanking(_ context.Context, weekStart, weekEnd time.Time, limit int32) ([]domain.RankingEntry, error) {
+	r.limit = limit
 	r.weekStart = weekStart
 	r.weekEnd = weekEnd
 	return r.entries, r.rankingErr
+}
+
+func (r *fakeStudyRepository) FindWeeklyRankingEntry(_ context.Context, userID string, _, _ time.Time) (domain.RankingEntry, error) {
+	r.foundID = userID
+	return r.mine, r.mineErr
 }
 
 func TestSummary(t *testing.T) {
@@ -421,7 +432,7 @@ func TestRanking(t *testing.T) {
 			repo := &fakeStudyRepository{}
 			svc := NewStudyService(repo, func() time.Time { return tt.now })
 
-			ranking, err := svc.Ranking(context.Background())
+			ranking, err := svc.Ranking(context.Background(), "")
 			if err != nil {
 				t.Fatalf("Ranking が失敗した: %v", err)
 			}
@@ -449,7 +460,7 @@ func TestRanking(t *testing.T) {
 		}
 		svc := NewStudyService(repo, clock)
 
-		ranking, err := svc.Ranking(context.Background())
+		ranking, err := svc.Ranking(context.Background(), "")
 		if err != nil {
 			t.Fatalf("Ranking が失敗した: %v", err)
 		}
@@ -469,11 +480,67 @@ func TestRanking(t *testing.T) {
 		repo := &fakeStudyRepository{rankingErr: rankingErr}
 		svc := NewStudyService(repo, clock)
 
-		_, err := svc.Ranking(context.Background())
+		_, err := svc.Ranking(context.Background(), "")
 
 		// 包んで返してもよいが、元のエラーは辿れるようにする
 		if !errors.Is(err, rankingErr) {
 			t.Fatalf("err = %v, want %v", err, rankingErr)
 		}
 	})
+}
+
+func TestRankingViewer(t *testing.T) {
+	findErr := errors.New("読み込み失敗")
+	// 全員が 3 日なので、上位に入らない 1 日の学習者は 1 位より下になる
+	top := func(n int) []domain.RankingEntry {
+		entries := make([]domain.RankingEntry, n)
+		for i := range entries {
+			entries[i] = domain.RankingEntry{UserID: "user-" + strconv.Itoa(i), WeeklyDays: 3}
+		}
+		return entries
+	}
+	mine := domain.RankingEntry{UserID: "me", WeeklyDays: 1, Rank: 131}
+
+	tests := []struct {
+		name     string
+		viewerID string
+		entries  []domain.RankingEntry
+		mineErr  error
+
+		wantFound bool
+		wantCount int
+		wantErr   error
+	}{
+		{name: "100人に入っていなければ最後に足す", viewerID: "me", entries: top(100), wantFound: true, wantCount: 101},
+		{name: "100人に入っていれば足さない", viewerID: "user-99", entries: top(100), wantCount: 100},
+		{name: "未ログインなら足さない", viewerID: "", entries: top(100), wantCount: 100},
+		{name: "100人に届かなければ探さない", viewerID: "me", entries: top(99), wantCount: 99},
+		{name: "今週の学習記録がなければ足さない", viewerID: "me", entries: top(100), mineErr: domain.ErrNotFound, wantFound: true, wantCount: 100},
+		{name: "自分の行を読めなければエラーを返す", viewerID: "me", entries: top(100), mineErr: findErr, wantFound: true, wantErr: findErr},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeStudyRepository{entries: tt.entries, mine: mine, mineErr: tt.mineErr}
+			svc := NewStudyService(repo, time.Now)
+
+			ranking, err := svc.Ranking(context.Background(), tt.viewerID)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+
+			if repo.limit != 100 {
+				t.Errorf("limit = %d, want 100", repo.limit)
+			}
+			if found := repo.foundID != ""; found != tt.wantFound {
+				t.Errorf("自分の行を探した = %v, want %v", found, tt.wantFound)
+			}
+			if len(ranking.Entries) != tt.wantCount {
+				t.Fatalf("行の数 = %d, want %d", len(ranking.Entries), tt.wantCount)
+			}
+			if tt.wantCount == 101 && ranking.Entries[100] != mine {
+				t.Errorf("最後の行 = %+v, want %+v", ranking.Entries[100], mine)
+			}
+		})
+	}
 }

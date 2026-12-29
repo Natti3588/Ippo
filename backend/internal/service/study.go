@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"time"
 
 	"github.com/Natti3588/Ippo/backend/internal/domain"
@@ -81,7 +83,8 @@ func assignRanks(entries []domain.RankingEntry) {
 type StudyRepository interface {
 	CreateStudyRecord(ctx context.Context, userID string, studiedOn time.Time) error
 	ListStudyDates(ctx context.Context, userID string) ([]time.Time, error)
-	ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error)
+	ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time, limit int32) ([]domain.RankingEntry, error)
+	FindWeeklyRankingEntry(ctx context.Context, userID string, weekStart, weekEnd time.Time) (domain.RankingEntry, error)
 }
 
 type StudyService struct {
@@ -122,14 +125,28 @@ func (s *StudyService) summaryOn(ctx context.Context, userID string, today time.
 	}, nil
 }
 
-// Ranking は今週の学習者を週間学習日数の多い順に並べ、順位を付けて返す。
-func (s *StudyService) Ranking(ctx context.Context) (domain.WeeklyRanking, error) {
+// Ranking は今週の学習者を週間学習日数の多い順に並べ、順位を付けて最大 ListLimit 人を返す。
+// viewerID の学習者がその中に入っていなければ、最後にその人の行を足す。未ログインなら viewerID は空文字。
+func (s *StudyService) Ranking(ctx context.Context, viewerID string) (domain.WeeklyRanking, error) {
 	weekStart, weekEnd := weekRange(studyDate(s.now()))
-	entries, err := s.repo.ListWeeklyRanking(ctx, weekStart, weekEnd)
+	entries, err := s.repo.ListWeeklyRanking(ctx, weekStart, weekEnd, ListLimit)
 	if err != nil {
 		return domain.WeeklyRanking{}, err
 	}
 	assignRanks(entries)
+
+	// 上限より少なければ全員が載っているので、足す行はない。
+	if viewerID != "" && len(entries) >= int(ListLimit) &&
+		!slices.ContainsFunc(entries, func(e domain.RankingEntry) bool { return e.UserID == viewerID }) {
+		mine, err := s.repo.FindWeeklyRankingEntry(ctx, viewerID, weekStart, weekEnd)
+		switch {
+		case err == nil:
+			entries = append(entries, mine)
+		case !errors.Is(err, domain.ErrNotFound):
+			return domain.WeeklyRanking{}, err
+		}
+	}
+
 	return domain.WeeklyRanking{
 		WeekStart: weekStart,
 		WeekEnd:   weekEnd,

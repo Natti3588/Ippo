@@ -88,7 +88,7 @@ func TestMessagesMySQL(t *testing.T) {
 	}
 	conversations := func(t *testing.T, user string) []domain.ConversationSummary {
 		t.Helper()
-		items, err := repo.ListConversations(ctx, user)
+		items, err := repo.ListConversations(ctx, user, 100)
 		if err != nil {
 			t.Fatalf("list conversations: %v", err)
 		}
@@ -208,7 +208,7 @@ func TestMessagesMySQL(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		blocked, err := repo.ListBlocked(ctx, a)
+		blocked, err := repo.ListBlocked(ctx, a, 100)
 		if err != nil || !slices.Equal(blocked, []domain.BlockedLearner{{Id: b, DisplayName: "B"}}) {
 			t.Fatalf("blocked: %+v err=%v", blocked, err)
 		}
@@ -277,6 +277,24 @@ func TestMessagesMySQL(t *testing.T) {
 		items := conversations(t, e)
 		if len(items) != 2 || items[0].Partner.Id != g || items[1].Partner.Id != f {
 			t.Fatalf("conversations: %+v", items)
+		}
+	})
+
+	t.Run("会話の一覧の上限", func(t *testing.T) {
+		items, err := repo.ListConversations(ctx, e, 1)
+		if err != nil || len(items) != 1 || items[0].Partner.Id != g {
+			t.Fatalf("conversations: %+v err=%v", items, err)
+		}
+	})
+
+	t.Run("ブロックの一覧の上限", func(t *testing.T) {
+		for _, id := range []string{f, g} {
+			if err := repo.Block(ctx, h, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if blocked, err := repo.ListBlocked(ctx, h, 1); err != nil || len(blocked) != 1 {
+			t.Fatalf("blocked: %+v err=%v", blocked, err)
 		}
 	})
 

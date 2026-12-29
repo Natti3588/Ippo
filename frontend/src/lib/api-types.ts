@@ -169,7 +169,7 @@ export interface paths {
         };
         /**
          * ブロックした学習者の一覧を取得する
-         * @description ブロックしたのが新しい順に並べる。 いなければ空
+         * @description ブロックしたのが新しい順に 100 人まで返す。 いなければ空
          */
         get: operations["Blocks_list"];
         put?: never;
@@ -213,7 +213,7 @@ export interface paths {
         };
         /**
          * 自分の会話の一覧を取得する
-         * @description 最後のメッセージが新しい会話から順に並べる。 1通もなければ空
+         * @description 最後のメッセージが新しい会話から順に 100 件まで返す。 1通もなければ空
          */
         get: operations["Conversations_list"];
         put?: never;
@@ -919,7 +919,7 @@ export interface components {
              * @description 今週の日曜（日本時間）
              */
             weekEnd: string;
-            /** @description 今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空 */
+            /** @description 今週学習した学習者の上位 100 人。 順位の順に並ぶ。 自分が 100 人に入っていなければ、最後に自分の行を足す。 誰もいなければ空 */
             entries: components["schemas"]["RankingEntry"][];
         };
         /** Format: uuid */

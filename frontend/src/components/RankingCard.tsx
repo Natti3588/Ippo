@@ -10,6 +10,8 @@ import { api, type RankingEntry } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 const TOP_COUNT = 5;
+// API が返す上位の人数。自分がこの中にいなければ、最後に自分の行が付く
+const RANKING_LIMIT = 100;
 
 export function isRankingKey(key: unknown): boolean {
   return Array.isArray(key) && key[0] === "ranking";
@@ -35,6 +37,14 @@ function RankingRow({ entry, full }: { entry: RankingEntry; full: boolean }) {
   );
 }
 
+function SkippedRows() {
+  return (
+    <li aria-hidden="true" className="pl-12 text-secondary">
+      …
+    </li>
+  );
+}
+
 function AsideList({ entries, loggedIn }: { entries: RankingEntry[]; loggedIn: boolean }) {
   const top = entries.slice(0, TOP_COUNT);
   const meIndex = entries.findIndex((entry) => entry.isMe);
@@ -49,11 +59,7 @@ function AsideList({ entries, loggedIn }: { entries: RankingEntry[]; loggedIn: b
           {top.map((entry, i) => (
             <RankingRow key={i} entry={entry} full={false} />
           ))}
-          {meIndex > TOP_COUNT && (
-            <li aria-hidden="true" className="pl-12 text-secondary">
-              …
-            </li>
-          )}
+          {meIndex > TOP_COUNT && <SkippedRows />}
           {meBelow && <RankingRow entry={meBelow} full={false} />}
         </ol>
       )}
@@ -71,11 +77,19 @@ function FullList({ entries }: { entries: RankingEntry[] }) {
   if (entries.length === 0) {
     return <Text>今週はまだ誰も学習記録を付けていません</Text>;
   }
+  const meBelow = entries.at(RANKING_LIMIT);
+
   return (
     <ol className="flex flex-col gap-1">
-      {entries.map((entry, i) => (
+      {entries.slice(0, RANKING_LIMIT).map((entry, i) => (
         <RankingRow key={i} entry={entry} full />
       ))}
+      {meBelow && (
+        <>
+          <SkippedRows />
+          <RankingRow entry={meBelow} full />
+        </>
+      )}
     </ol>
   );
 }
