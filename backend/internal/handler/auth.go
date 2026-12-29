@@ -2,8 +2,11 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/Natti3588/Ippo/backend/internal/api"
 	"github.com/Natti3588/Ippo/backend/internal/domain"
@@ -59,10 +62,16 @@ func (h *AuthHandler) AuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, sess, err := h.svc.Login(r.Context(), string(req.Email), req.Password)
+	user, sess, err := h.svc.Login(r.Context(), string(req.Email), req.Password, clientIP(r))
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidCredentials) {
 			writeProblem(r.Context(), w, h.logger, http.StatusUnauthorized, "メールアドレスまたはパスワードが違います")
+			return
+		}
+		if e, ok := errors.AsType[*domain.TooManyAttemptsError](err); ok {
+			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(e.RetryAfter.Seconds()))))
+			writeProblem(r.Context(), w, h.logger, http.StatusTooManyRequests,
+				fmt.Sprintf("ログインの失敗が続いたため、一時的に受け付けていません。約%d分後にもう一度お試しください", int(math.Ceil(e.RetryAfter.Minutes()))))
 			return
 		}
 		h.logger.ErrorContext(r.Context(), "ログインに失敗", "error", err)

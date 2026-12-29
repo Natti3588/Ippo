@@ -59,7 +59,7 @@ func run(logger *slog.Logger) error {
 
 	boardSvc := service.NewBoardService(boardRepo)
 	studySvc := service.NewStudyService(studyRepo, time.Now)
-	authSvc := service.NewAuthService(authRepo)
+	authSvc := service.NewAuthService(authRepo, service.NewLoginLimiter(time.Now))
 	learnerSvc := service.NewLearnerService(learnerRepo, studySvc)
 	messageSvc := service.NewMessageService(messageRepo)
 

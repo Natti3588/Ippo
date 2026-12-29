@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -52,11 +53,12 @@ type Session struct {
 }
 
 type AuthService struct {
-	repo AuthRepository
+	repo    AuthRepository
+	limiter *LoginLimiter
 }
 
-func NewAuthService(repo AuthRepository) *AuthService {
-	return &AuthService{repo: repo}
+func NewAuthService(repo AuthRepository, limiter *LoginLimiter) *AuthService {
+	return &AuthService{repo: repo, limiter: limiter}
 }
 
 // dummyPasswordHash は、利用者が存在しないときにも比較処理を走らせるための、
@@ -146,8 +148,17 @@ func (s *AuthService) SignUp(ctx context.Context, email, password, displayName s
 	return user, sess, nil
 }
 
-func (s *AuthService) Login(ctx context.Context, email, password string) (domain.User, Session, error) {
-	user, err := s.repo.FindUserByEmail(ctx, strings.ToLower(email))
+// Login はメールアドレスとパスワードを照合し、セッションを作る。
+// ip からの失敗が続いているときは、照合せずに TooManyAttemptsError を返す。
+func (s *AuthService) Login(ctx context.Context, email, password string, ip netip.Prefix) (domain.User, Session, error) {
+	email = strings.ToLower(email)
+
+	attempt, err := s.limiter.reserve(ip, email)
+	if err != nil {
+		return domain.User{}, Session{}, err
+	}
+
+	user, err := s.repo.FindUserByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			// 利用者がいなくても比較を走らせる。
@@ -155,12 +166,14 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (domain
 			_ = bcrypt.CompareHashAndPassword(dummyPasswordHash(), []byte(password))
 			return domain.User{}, Session{}, domain.ErrInvalidCredentials
 		}
+		attempt.cancel()
 		return domain.User{}, Session{}, err
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password)); err != nil {
 		return domain.User{}, Session{}, domain.ErrInvalidCredentials
 	}
+	attempt.succeed()
 
 	sess, err := s.issueSession(ctx, user.Id)
 	if err != nil {
