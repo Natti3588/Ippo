@@ -280,6 +280,24 @@ func TestMessagesMySQL(t *testing.T) {
 		}
 	})
 
+	t.Run("会話の一覧の上限", func(t *testing.T) {
+		items, err := repo.ListConversations(ctx, e, 1)
+		if err != nil || len(items) != 1 || items[0].Partner.Id != g {
+			t.Fatalf("conversations: %+v err=%v", items, err)
+		}
+	})
+
+	t.Run("ブロックの一覧の上限", func(t *testing.T) {
+		for _, id := range []string{f, g} {
+			if err := repo.Block(ctx, h, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if blocked, err := repo.ListBlocked(ctx, h, 1); err != nil || len(blocked) != 1 {
+			t.Fatalf("blocked: %+v err=%v", blocked, err)
+		}
+	})
+
 	t.Run("メッセージの読み方", func(t *testing.T) {
 		tests := []struct {
 			name          string

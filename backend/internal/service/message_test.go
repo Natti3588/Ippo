@@ -39,6 +39,16 @@ func (f *fakeMessageRepo) ListMessages(_ context.Context, _, _, _, _ string, lim
 	return f.messages, f.err
 }
 
+func (f *fakeMessageRepo) ListConversations(_ context.Context, _ string, limit int32) ([]domain.ConversationSummary, error) {
+	f.limit = limit
+	return nil, f.err
+}
+
+func (f *fakeMessageRepo) ListBlocked(_ context.Context, _ string, limit int32) ([]domain.BlockedLearner, error) {
+	f.limit = limit
+	return nil, f.err
+}
+
 func (f *fakeMessageRepo) MarkRead(context.Context, string, string, string) error {
 	f.calls++
 	return f.err
@@ -160,6 +170,26 @@ func TestMessages(t *testing.T) {
 			}
 			if !slices.Equal(got.Items, tc.want) || got.HasMore != tc.wantMore {
 				t.Errorf("Items = %+v, HasMore = %v, want %+v, %v", got.Items, got.HasMore, tc.want, tc.wantMore)
+			}
+		})
+	}
+}
+
+func TestListLimits(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		list func(*MessageService) error
+	}{
+		{"会話", func(s *MessageService) error { _, err := s.Conversations(t.Context(), "me"); return err }},
+		{"ブロック", func(s *MessageService) error { _, err := s.BlockedLearners(t.Context(), "me"); return err }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeMessageRepo{}
+			if err := tc.list(NewMessageService(repo)); err != nil {
+				t.Fatal(err)
+			}
+			if repo.limit != 100 {
+				t.Errorf("limit = %d, want 100", repo.limit)
 			}
 		})
 	}
