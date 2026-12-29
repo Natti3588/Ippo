@@ -43,7 +43,7 @@ func (s *LearnerService) MyProfile(ctx context.Context, userID string) (domain.M
 }
 
 // UpdateMyProfile は学習目標と自己紹介を検証して保存し、保存した内容を返す。
-// 知らない学習目標、重複した学習目標、長すぎる自己紹介は domain.InvalidInputError を返す。
+// 存在しない学習目標、重複した学習目標、長すぎる自己紹介は domain.InvalidInputError を返す。
 func (s *LearnerService) UpdateMyProfile(ctx context.Context, userID string, goalSlugs []string, bio string) (domain.MyProfile, error) {
 	bio = strings.TrimSpace(bio)
 	// DB の CHAR_LENGTH と文字数の数え方をそろえるため、rune 単位で数える。
@@ -70,7 +70,7 @@ func (s *LearnerService) UpdateMyProfile(ctx context.Context, userID string, goa
 			ids = append(ids, goal.Id)
 		}
 	}
-	// 知らない目標か重複した目標があると、見つかった数が送られた数より少なくなる。
+	// 存在しない目標か重複した目標があると、見つかった数が送られた数より少なくなる。
 	if len(goals) != len(goalSlugs) {
 		return domain.MyProfile{}, &domain.InvalidInputError{Detail: "学習目標の指定が不正です"}
 	}

@@ -30,7 +30,7 @@ namespace Profile {
 @route("/learners")
 namespace Learners {
   @summary("学習目標で学習者を探す")
-  @doc("指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 知らない学習目標なら 400")
+  @doc("指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 存在しない学習目標なら 400")
   @get
   @useAuth(SessionAuth)
   op list(...SearchLearnersQuery):

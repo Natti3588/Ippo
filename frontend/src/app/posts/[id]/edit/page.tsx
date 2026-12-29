@@ -144,7 +144,7 @@ function EditForm({ post }: { post: Post }) {
       )}
 
       <FormProvider {...form}>
-        {/* handleSubmit は送信のときに呼ぶ。onInvalid が ref を読むので、描くときに渡すと lint が止める */}
+        {/* handleSubmit は送信のときに呼ぶ。onInvalid が ref を読むので、レンダー時に渡すと lint エラーになる */}
         <form
           onSubmit={(e) => handleSubmit(onSubmit, onInvalid)(e)}
           noValidate

@@ -44,7 +44,7 @@ const STEPS = [
   },
 ];
 
-// ログインしているかどうかで中身を変えない。変えると、確認が終わるまで上の節を出せない
+// ログインしているかどうかで中身を変えない。変えると、ログインの確認が終わるまで先頭の紹介文を出せない
 export default function HomePage() {
   // トピックは書き並べない。増えたときに直し忘れる
   const { data: topics } = useSWR("topics", () => api.topics());

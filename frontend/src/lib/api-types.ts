@@ -111,7 +111,7 @@ export interface paths {
         };
         /**
          * 学習目標で学習者を探す
-         * @description 指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 知らない学習目標なら 400
+         * @description 指定した学習目標を選んでいる学習者を返す。 検索した学習者自身は含まない。 存在しない学習目標なら 400
          */
         get: operations["Learners_list"];
         put?: never;
