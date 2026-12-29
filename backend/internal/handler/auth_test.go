@@ -66,8 +66,8 @@ func TestAuthLoginTooManyRequests(t *testing.T) {
 		retryAfter string
 		detail     string
 	}{
-		{"上限に達した直後", 0, "180", "ログインの失敗が続いたため、一時的に受け付けていません。約3分後にもう一度お試しください"},
-		{"残りが1秒未満なら切り上げる", 3*time.Minute - 500*time.Millisecond, "1", "ログインの失敗が続いたため、一時的に受け付けていません。約1分後にもう一度お試しください"},
+		{"上限に達した直後", 0, "180", "ログインの失敗が続いたため、一時的に受け付けていません。3分後にもう一度お試しください"},
+		{"残りが1秒未満なら切り上げる", 3*time.Minute - 500*time.Millisecond, "1", "ログインの失敗が続いたため、一時的に受け付けていません。1分後にもう一度お試しください"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := blockLogin(t, tc.elapsed)
