@@ -5,7 +5,7 @@ namespace Ippo;
 @route("/me/conversations")
 namespace Conversations {
   @summary("自分の会話の一覧を取得する")
-  @doc("最後のメッセージが新しい会話から順に並べる。 1通もなければ空")
+  @doc("最後のメッセージが新しい会話から順に 100 件まで返す。 1通もなければ空")
   @get
   @useAuth(SessionAuth)
   op list():
@@ -75,7 +75,7 @@ namespace Conversations {
 @route("/me/blocks")
 namespace Blocks {
   @summary("ブロックした学習者の一覧を取得する")
-  @doc("ブロックしたのが新しい順に並べる。 いなければ空")
+  @doc("ブロックしたのが新しい順に 100 人まで返す。 いなければ空")
   @get
   @useAuth(SessionAuth)
   op list():

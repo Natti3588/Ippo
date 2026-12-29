@@ -480,7 +480,7 @@ type UploadedImage struct {
 
 // WeeklyRanking 今週のランキング
 type WeeklyRanking struct {
-	// Entries 今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空
+	// Entries 今週学習した学習者の上位 100 人。 順位の順に並ぶ。 自分が 100 人に入っていなければ、最後に自分の行を足す。 誰もいなければ空
 	Entries []RankingEntry `json:"entries"`
 
 	// WeekEnd 今週の日曜（日本時間）

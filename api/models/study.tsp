@@ -26,7 +26,8 @@ model WeeklyRanking {
   @doc("今週の日曜（日本時間）")
   weekEnd: plainDate;
 
-  @doc("今週学習した学習者。 順位の順に並ぶ。 誰もいなければ空")
+  @doc("今週学習した学習者の上位 100 人。 順位の順に並ぶ。 自分が 100 人に入っていなければ、最後に自分の行を足す。 誰もいなければ空")
+  @maxItems(101)
   entries: RankingEntry[];
 }
 
