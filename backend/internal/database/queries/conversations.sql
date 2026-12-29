@@ -49,7 +49,8 @@ JOIN messages m ON m.id = (
   LIMIT 1
 )
 WHERE cm.user_id = ?
-ORDER BY m.id DESC;
+ORDER BY m.id DESC
+LIMIT ?;
 
 -- name: CountUnreadConversations :one
 SELECT COUNT(*)

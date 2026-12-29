@@ -34,13 +34,13 @@ func (r *MessageRepository) Unblock(ctx context.Context, blockerID, blockedID st
 	return r.q.DeleteBlock(ctx, sqlcgen.DeleteBlockParams{BlockerID: blocker, BlockedID: blocked})
 }
 
-// ListBlocked はブロックした学習者を、ブロックしたのが新しい順に返す。
-func (r *MessageRepository) ListBlocked(ctx context.Context, blockerID string) ([]domain.BlockedLearner, error) {
+// ListBlocked はブロックした学習者を、ブロックしたのが新しい順に limit 人まで返す。
+func (r *MessageRepository) ListBlocked(ctx context.Context, blockerID string, limit int32) ([]domain.BlockedLearner, error) {
 	blocker, err := toBinaryUUID(blockerID)
 	if err != nil {
 		return nil, fmt.Errorf("利用者IDが不正: %w", err)
 	}
-	rows, err := r.q.ListBlockedUsers(ctx, blocker)
+	rows, err := r.q.ListBlockedUsers(ctx, sqlcgen.ListBlockedUsersParams{BlockerID: blocker, Limit: limit})
 	if err != nil {
 		return nil, err
 	}

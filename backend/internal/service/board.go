@@ -45,6 +45,9 @@ type BoardService struct {
 // PageSize は一覧1ページの件数。
 const PageSize int32 = 10
 
+// ListLimit はページに分けない一覧で返す件数の上限。
+const ListLimit int32 = 100
+
 func NewBoardService(repo BoardRepository) *BoardService {
 	return &BoardService{repo: repo}
 }

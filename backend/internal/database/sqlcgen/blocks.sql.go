@@ -65,15 +65,21 @@ FROM blocks b
 JOIN users u ON u.id = b.blocked_id
 WHERE b.blocker_id = ?
 ORDER BY b.created_at DESC, u.id ASC
+LIMIT ?
 `
+
+type ListBlockedUsersParams struct {
+	BlockerID []byte
+	Limit     int32
+}
 
 type ListBlockedUsersRow struct {
 	ID          []byte
 	DisplayName string
 }
 
-func (q *Queries) ListBlockedUsers(ctx context.Context, blockerID []byte) ([]ListBlockedUsersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listBlockedUsers, blockerID)
+func (q *Queries) ListBlockedUsers(ctx context.Context, arg ListBlockedUsersParams) ([]ListBlockedUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listBlockedUsers, arg.BlockerID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

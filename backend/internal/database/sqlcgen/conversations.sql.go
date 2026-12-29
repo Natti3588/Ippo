@@ -128,7 +128,13 @@ JOIN messages m ON m.id = (
 )
 WHERE cm.user_id = ?
 ORDER BY m.id DESC
+LIMIT ?
 `
+
+type ListConversationsParams struct {
+	UserID []byte
+	Limit  int32
+}
 
 type ListConversationsRow struct {
 	LearnerID   []byte
@@ -139,8 +145,8 @@ type ListConversationsRow struct {
 	HasUnread   bool
 }
 
-func (q *Queries) ListConversations(ctx context.Context, userID []byte) ([]ListConversationsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listConversations, userID)
+func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsParams) ([]ListConversationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listConversations, arg.UserID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

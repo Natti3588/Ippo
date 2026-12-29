@@ -88,7 +88,7 @@ func TestMessagesMySQL(t *testing.T) {
 	}
 	conversations := func(t *testing.T, user string) []domain.ConversationSummary {
 		t.Helper()
-		items, err := repo.ListConversations(ctx, user)
+		items, err := repo.ListConversations(ctx, user, 100)
 		if err != nil {
 			t.Fatalf("list conversations: %v", err)
 		}
@@ -208,7 +208,7 @@ func TestMessagesMySQL(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		blocked, err := repo.ListBlocked(ctx, a)
+		blocked, err := repo.ListBlocked(ctx, a, 100)
 		if err != nil || !slices.Equal(blocked, []domain.BlockedLearner{{Id: b, DisplayName: "B"}}) {
 			t.Fatalf("blocked: %+v err=%v", blocked, err)
 		}

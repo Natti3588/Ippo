@@ -45,7 +45,7 @@ func (s *messageStore) SendMessage(_ context.Context, senderID, recipientID, bod
 	return domain.Message{Id: messageID, SenderID: senderID, Body: body, SentAt: time.Now()}, nil
 }
 
-func (s *messageStore) ListConversations(context.Context, string) ([]domain.ConversationSummary, error) {
+func (s *messageStore) ListConversations(context.Context, string, int32) ([]domain.ConversationSummary, error) {
 	return nil, nil
 }
 
@@ -72,7 +72,7 @@ func (s *messageStore) Unblock(_ context.Context, blockerID, blockedID string) e
 	return nil
 }
 
-func (s *messageStore) ListBlocked(context.Context, string) ([]domain.BlockedLearner, error) {
+func (s *messageStore) ListBlocked(context.Context, string, int32) ([]domain.BlockedLearner, error) {
 	return nil, nil
 }
 

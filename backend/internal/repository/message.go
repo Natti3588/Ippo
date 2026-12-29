@@ -124,13 +124,13 @@ func (r *MessageRepository) SendMessage(ctx context.Context, senderID, recipient
 	return message, nil
 }
 
-// ListConversations は自分の会話を、最後のメッセージが新しい順に返す。
-func (r *MessageRepository) ListConversations(ctx context.Context, userID string) ([]domain.ConversationSummary, error) {
+// ListConversations は自分の会話を、最後のメッセージが新しい順に limit 件まで返す。
+func (r *MessageRepository) ListConversations(ctx context.Context, userID string, limit int32) ([]domain.ConversationSummary, error) {
 	uid, err := toBinaryUUID(userID)
 	if err != nil {
 		return nil, fmt.Errorf("利用者IDが不正: %w", err)
 	}
-	rows, err := r.q.ListConversations(ctx, uid)
+	rows, err := r.q.ListConversations(ctx, sqlcgen.ListConversationsParams{UserID: uid, Limit: limit})
 	if err != nil {
 		return nil, err
 	}

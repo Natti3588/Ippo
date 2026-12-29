@@ -12,13 +12,13 @@ import (
 type MessageRepository interface {
 	ConversationState(ctx context.Context, viewerID, partnerID string) (domain.ConversationState, error)
 	SendMessage(ctx context.Context, senderID, recipientID, body string) (domain.Message, error)
-	ListConversations(ctx context.Context, userID string) ([]domain.ConversationSummary, error)
+	ListConversations(ctx context.Context, userID string, limit int32) ([]domain.ConversationSummary, error)
 	CountUnreadConversations(ctx context.Context, userID string) (int64, error)
 	ListMessages(ctx context.Context, viewerID, partnerID, before, after string, limit int32) ([]domain.Message, error)
 	MarkRead(ctx context.Context, viewerID, partnerID, messageID string) error
 	Block(ctx context.Context, blockerID, blockedID string) error
 	Unblock(ctx context.Context, blockerID, blockedID string) error
-	ListBlocked(ctx context.Context, blockerID string) ([]domain.BlockedLearner, error)
+	ListBlocked(ctx context.Context, blockerID string, limit int32) ([]domain.BlockedLearner, error)
 }
 
 // MessagePageSize は会話の画面で1回に読むメッセージの数。
@@ -32,8 +32,9 @@ func NewMessageService(repo MessageRepository) *MessageService {
 	return &MessageService{repo: repo}
 }
 
+// Conversations は最後のメッセージが新しい会話から順に、最大 ListLimit 件を返す。
 func (s *MessageService) Conversations(ctx context.Context, userID string) ([]domain.ConversationSummary, error) {
-	return s.repo.ListConversations(ctx, userID)
+	return s.repo.ListConversations(ctx, userID, ListLimit)
 }
 
 // UnreadCount は未読がある会話の数を返す。

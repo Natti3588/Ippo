@@ -17,6 +17,7 @@ func (s *MessageService) Unblock(ctx context.Context, blockerID, blockedID strin
 	return s.repo.Unblock(ctx, blockerID, blockedID)
 }
 
+// BlockedLearners はブロックしたのが新しい順に、最大 ListLimit 人を返す。
 func (s *MessageService) BlockedLearners(ctx context.Context, blockerID string) ([]domain.BlockedLearner, error) {
-	return s.repo.ListBlocked(ctx, blockerID)
+	return s.repo.ListBlocked(ctx, blockerID, ListLimit)
 }

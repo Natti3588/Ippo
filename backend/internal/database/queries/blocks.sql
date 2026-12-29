@@ -18,4 +18,5 @@ SELECT u.id, u.display_name
 FROM blocks b
 JOIN users u ON u.id = b.blocked_id
 WHERE b.blocker_id = ?
-ORDER BY b.created_at DESC, u.id ASC;
+ORDER BY b.created_at DESC, u.id ASC
+LIMIT ?;
