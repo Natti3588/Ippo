@@ -37,6 +37,7 @@ namespace Posts {
   @useAuth(NoAuth | SessionAuth)
   op get(@path postId: uuid):
     | Post
+    | BadRequestProblem
     | NotFoundProblem
     | InternalServerErrorProblem;
 
@@ -59,6 +60,7 @@ namespace Posts {
   @useAuth(SessionAuth)
   op remove(@path postId: uuid):
     | NoContentResponse
+    | BadRequestProblem
     | UnauthorizedProblem
     | ForbiddenProblem
     | NotFoundProblem
@@ -97,6 +99,7 @@ namespace Posts {
   @useAuth(SessionAuth)
   op like(@path postId: uuid):
     | NoContentResponse
+    | BadRequestProblem
     | UnauthorizedProblem
     | NotFoundProblem
     | InternalServerErrorProblem;
@@ -107,6 +110,7 @@ namespace Posts {
   @useAuth(SessionAuth)
   op unlike(@path postId: uuid):
     | NoContentResponse
+    | BadRequestProblem
     | UnauthorizedProblem
     | InternalServerErrorProblem;
 }
