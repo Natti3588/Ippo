@@ -45,6 +45,15 @@ model ContentTooLargeProblem is Problem<413>;
 @doc("対応していないメディア形式")
 model UnsupportedMediaTypeProblem is Problem<415>;
 
+@doc("失敗が続いたため、一時的に受け付けていない")
+model TooManyRequestsProblem {
+  ...Problem<429>;
+
+  @doc("次に試せるまでの秒数")
+  @header
+  retryAfter: int32;
+}
+
 @doc("いまは使えない")
 model ServiceUnavailableProblem is Problem<503>;
 

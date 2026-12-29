@@ -16,7 +16,8 @@ export interface paths {
         /**
          * ログインする
          * @description ログインに成功するとセッションを作り、 Cookie を発行する。
-         *     メールアドレスかパスワードが違うときは 401 を返す
+         *     メールアドレスかパスワードが違うときは 401 を返す。
+         *     同じ IP アドレスからの失敗が続いたときは 429 を返す
          */
         post: operations["Auth_login"];
         delete?: never;
@@ -982,6 +983,17 @@ export interface operations {
             /** @description 認証が必要 */
             401: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description 失敗が続いたため、一時的に受け付けていない */
+            429: {
+                headers: {
+                    /** @description 次に試せるまでの秒数 */
+                    "retry-after": number;
                     [name: string]: unknown;
                 };
                 content: {
