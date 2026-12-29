@@ -269,7 +269,7 @@ func (r *fakeStudyRepository) ListStudyDates(_ context.Context, _ string) ([]tim
 	return r.dates, nil
 }
 
-func (r *fakeStudyRepository) ListWeeklyRanking(_ context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error) {
+func (r *fakeStudyRepository) ListWeeklyRanking(_ context.Context, weekStart, weekEnd time.Time, _ int32) ([]domain.RankingEntry, error) {
 	r.weekStart = weekStart
 	r.weekEnd = weekEnd
 	return r.entries, r.rankingErr
@@ -421,7 +421,7 @@ func TestRanking(t *testing.T) {
 			repo := &fakeStudyRepository{}
 			svc := NewStudyService(repo, func() time.Time { return tt.now })
 
-			ranking, err := svc.Ranking(context.Background())
+			ranking, err := svc.Ranking(context.Background(), "")
 			if err != nil {
 				t.Fatalf("Ranking が失敗した: %v", err)
 			}
@@ -449,7 +449,7 @@ func TestRanking(t *testing.T) {
 		}
 		svc := NewStudyService(repo, clock)
 
-		ranking, err := svc.Ranking(context.Background())
+		ranking, err := svc.Ranking(context.Background(), "")
 		if err != nil {
 			t.Fatalf("Ranking が失敗した: %v", err)
 		}
@@ -469,7 +469,7 @@ func TestRanking(t *testing.T) {
 		repo := &fakeStudyRepository{rankingErr: rankingErr}
 		svc := NewStudyService(repo, clock)
 
-		_, err := svc.Ranking(context.Background())
+		_, err := svc.Ranking(context.Background(), "")
 
 		// 包んで返してもよいが、元のエラーは辿れるようにする
 		if !errors.Is(err, rankingErr) {

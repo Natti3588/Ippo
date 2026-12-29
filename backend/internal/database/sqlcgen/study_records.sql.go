@@ -139,11 +139,13 @@ WHERE sr.studied_on >= ?
 AND sr.studied_on <= ?
 GROUP BY u.id, u.display_name
 ORDER BY weekly_days DESC, MAX(sr.created_at) ASC, u.id ASC
+LIMIT ?
 `
 
 type ListWeeklyRankingParams struct {
 	WeekStart time.Time
 	WeekEnd   time.Time
+	Limit     int32
 }
 
 type ListWeeklyRankingRow struct {
@@ -154,7 +156,7 @@ type ListWeeklyRankingRow struct {
 }
 
 func (q *Queries) ListWeeklyRanking(ctx context.Context, arg ListWeeklyRankingParams) ([]ListWeeklyRankingRow, error) {
-	rows, err := q.db.QueryContext(ctx, listWeeklyRanking, arg.WeekStart, arg.WeekEnd)
+	rows, err := q.db.QueryContext(ctx, listWeeklyRanking, arg.WeekStart, arg.WeekEnd, arg.Limit)
 	if err != nil {
 		return nil, err
 	}

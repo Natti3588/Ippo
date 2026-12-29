@@ -52,8 +52,9 @@ func (r *StudyRepository) ListStudyDates(ctx context.Context, userID string) ([]
 	return studyDates, nil
 }
 
-func (r *StudyRepository) ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time) ([]domain.RankingEntry, error) {
-	rows, err := r.q.ListWeeklyRanking(ctx, sqlcgen.ListWeeklyRankingParams{WeekStart: weekStart, WeekEnd: weekEnd})
+// ListWeeklyRanking は週間学習日数の多い順に limit 人まで返す。順位は入れない。
+func (r *StudyRepository) ListWeeklyRanking(ctx context.Context, weekStart, weekEnd time.Time, limit int32) ([]domain.RankingEntry, error) {
+	rows, err := r.q.ListWeeklyRanking(ctx, sqlcgen.ListWeeklyRankingParams{WeekStart: weekStart, WeekEnd: weekEnd, Limit: limit})
 	if err != nil {
 		return nil, err
 	}

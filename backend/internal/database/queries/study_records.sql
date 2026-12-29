@@ -24,7 +24,8 @@ JOIN users u ON u.id = sr.user_id
 WHERE sr.studied_on >= sqlc.arg(week_start)
 AND sr.studied_on <= sqlc.arg(week_end)
 GROUP BY u.id, u.display_name
-ORDER BY weekly_days DESC, MAX(sr.created_at) ASC, u.id ASC;
+ORDER BY weekly_days DESC, MAX(sr.created_at) ASC, u.id ASC
+LIMIT ?;
 
 -- name: GetWeeklyRankingEntry :one
 SELECT

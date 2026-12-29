@@ -62,7 +62,7 @@ func (h *StudyHandler) RankingGet(w http.ResponseWriter, r *http.Request) {
 		viewerID = user.Id
 	}
 
-	ranking, err := h.svc.Ranking(r.Context())
+	ranking, err := h.svc.Ranking(r.Context(), viewerID)
 	if err != nil {
 		h.logger.ErrorContext(r.Context(), "ランキングの取得に失敗", "error", err)
 		writeInternalServerError(r.Context(), w, h.logger)
