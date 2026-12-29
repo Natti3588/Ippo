@@ -75,3 +75,33 @@ func (r *StudyRepository) ListWeeklyRanking(ctx context.Context, weekStart, week
 
 	return out, nil
 }
+
+// FindWeeklyRankingEntry は1人の行を、全員の中での順位を入れて返す。
+// その週に学習記録がなければ domain.ErrNotFound を返す。
+func (r *StudyRepository) FindWeeklyRankingEntry(ctx context.Context, userID string, weekStart, weekEnd time.Time) (domain.RankingEntry, error) {
+	uid, err := toBinaryUUID(userID)
+	if err != nil {
+		return domain.RankingEntry{}, fmt.Errorf("利用者IDが不正: %w", err)
+	}
+
+	row, err := r.q.GetWeeklyRankingEntry(ctx, sqlcgen.GetWeeklyRankingEntryParams{UserID: uid, WeekStart: weekStart, WeekEnd: weekEnd})
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.RankingEntry{}, fmt.Errorf("今週の学習記録がありません: %w", domain.ErrNotFound)
+		}
+		return domain.RankingEntry{}, err
+	}
+
+	above, err := r.q.CountLearnersAboveWeeklyDays(ctx, sqlcgen.CountLearnersAboveWeeklyDaysParams{WeekStart: weekStart, WeekEnd: weekEnd, WeeklyDays: row.WeeklyDays})
+	if err != nil {
+		return domain.RankingEntry{}, err
+	}
+
+	return domain.RankingEntry{
+		UserID:      userID,
+		DisplayName: row.DisplayName,
+		WeeklyDays:  int32(row.WeeklyDays),
+		TotalDays:   int32(row.TotalDays),
+		Rank:        int32(above) + 1,
+	}, nil
+}
