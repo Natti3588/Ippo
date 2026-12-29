@@ -20,7 +20,8 @@ namespace Auth {
   @summary("ログインする")
   @doc("""
     ログインに成功するとセッションを作り、 Cookie を発行する。
-    メールアドレスかパスワードが違うときは 401 を返す
+    メールアドレスかパスワードが違うときは 401 を返す。
+    同じ IP アドレスからの失敗が続いたときは 429 を返す
     """)
   @route("login")
   @post
@@ -28,6 +29,7 @@ namespace Auth {
     | CurrentUser
     | BadRequestProblem
     | UnauthorizedProblem
+    | TooManyRequestsProblem
     | InternalServerErrorProblem;
 
   @summary("ログアウトする")

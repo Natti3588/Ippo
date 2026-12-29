@@ -10,7 +10,8 @@ paths:
       summary: ログインする
       description: |-
         ログインに成功するとセッションを作り、 Cookie を発行する。
-        メールアドレスかパスワードが違うときは 401 を返す
+        メールアドレスかパスワードが違うときは 401 を返す。
+        同じ IP アドレスからの失敗が続いたときは 429 を返す
       parameters: []
       responses:
         '200':
@@ -27,6 +28,19 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: 認証が必要
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '429':
+          description: 失敗が続いたため、一時的に受け付けていない
+          headers:
+            retry-after:
+              required: true
+              description: 次に試せるまでの秒数
+              schema:
+                type: integer
+                format: int32
           content:
             application/problem+json:
               schema:
