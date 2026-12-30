@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { Card } from "@astryxdesign/core/Card";
@@ -10,8 +11,6 @@ import { api, type RankingEntry } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 const TOP_COUNT = 5;
-// API が返す上位の人数。自分がこの中にいなければ、最後に自分の行が付く
-const RANKING_LIMIT = 100;
 
 export function isRankingKey(key: unknown): boolean {
   return Array.isArray(key) && key[0] === "ranking";
@@ -77,19 +76,16 @@ function FullList({ entries }: { entries: RankingEntry[] }) {
   if (entries.length === 0) {
     return <Text>今週はまだ誰も学習記録を付けていません</Text>;
   }
-  const meBelow = entries.at(RANKING_LIMIT);
 
   return (
     <ol className="flex flex-col gap-1">
-      {entries.slice(0, RANKING_LIMIT).map((entry, i) => (
-        <RankingRow key={i} entry={entry} full />
+      {entries.map((entry, i) => (
+        <Fragment key={i}>
+          {/* 順位が上からの行数より大きければ、間に表示していない人がいる（例: 101行目が131位） */}
+          {entry.rank > i + 1 && <SkippedRows />}
+          <RankingRow entry={entry} full />
+        </Fragment>
       ))}
-      {meBelow && (
-        <>
-          <SkippedRows />
-          <RankingRow entry={meBelow} full />
-        </>
-      )}
     </ol>
   );
 }

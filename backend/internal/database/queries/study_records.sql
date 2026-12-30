@@ -29,7 +29,6 @@ LIMIT ?;
 
 -- name: GetWeeklyRankingEntry :one
 SELECT
-  u.id,
   u.display_name,
   COUNT(*) AS weekly_days,
   (
