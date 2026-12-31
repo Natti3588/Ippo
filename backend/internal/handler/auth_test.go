@@ -60,7 +60,7 @@ func blockLogin(t *testing.T, elapsed time.Duration) *httptest.ResponseRecorder 
 }
 
 func TestAuthLoginTooManyRequests(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name       string
 		elapsed    time.Duration
 		retryAfter string
@@ -68,9 +68,11 @@ func TestAuthLoginTooManyRequests(t *testing.T) {
 	}{
 		{"上限に達した直後", 0, "180", "ログインの失敗が続いたため、一時的に受け付けていません。3分後にもう一度お試しください"},
 		{"残りが1秒未満なら切り上げる", 3*time.Minute - 500*time.Millisecond, "1", "ログインの失敗が続いたため、一時的に受け付けていません。1分後にもう一度お試しください"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			rec := blockLogin(t, tc.elapsed)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := blockLogin(t, tt.elapsed)
 
 			if rec.Code != http.StatusTooManyRequests {
 				t.Fatalf("status = %d, want 429", rec.Code)
@@ -78,15 +80,15 @@ func TestAuthLoginTooManyRequests(t *testing.T) {
 			if got := rec.Header().Get("Content-Type"); got != "application/problem+json" {
 				t.Errorf("Content-Type = %q", got)
 			}
-			if got := rec.Header().Get("Retry-After"); got != tc.retryAfter {
-				t.Errorf("Retry-After = %q, want %q", got, tc.retryAfter)
+			if got := rec.Header().Get("Retry-After"); got != tt.retryAfter {
+				t.Errorf("Retry-After = %q, want %q", got, tt.retryAfter)
 			}
 			var problem api.ProblemDetails
 			if err := json.NewDecoder(rec.Body).Decode(&problem); err != nil {
 				t.Fatal(err)
 			}
-			if problem.Detail != tc.detail {
-				t.Errorf("detail = %q, want %q", problem.Detail, tc.detail)
+			if problem.Detail != tt.detail {
+				t.Errorf("detail = %q, want %q", problem.Detail, tt.detail)
 			}
 		})
 	}

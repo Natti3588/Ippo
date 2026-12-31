@@ -79,17 +79,19 @@ func TestMyProfileRoutes(t *testing.T) {
 		}
 	})
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name, userID, body string
 		want               int
 	}{
 		{"ログインしていなければ保存できない", "", `{"goals":["toeic"],"bio":""}`, 401},
 		{"本文がJSONでない", "learner", "{", 400},
 		{"知らない目標", "learner", `{"goals":["unknown"],"bio":""}`, 400},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &profileStore{}
-			commentRequest(t, profileRouter(repo), "PUT", myProfilePath, tc.userID, tc.body, tc.want)
+			commentRequest(t, profileRouter(repo), "PUT", myProfilePath, tt.userID, tt.body, tt.want)
 			if repo.savedBy != "" {
 				t.Fatalf("保存した: %+v", repo)
 			}

@@ -25,7 +25,7 @@ func TestPostRequestLimits(t *testing.T) {
 		{http.MethodPost, "/api/posts"},
 		{http.MethodPut, "/api/posts/9d94ddc0-02b5-43f1-96fc-80d3bd01c11c"},
 	} {
-		for _, tc := range []struct {
+		tests := []struct {
 			name   string
 			body   string
 			status int
@@ -36,25 +36,27 @@ func TestPostRequestLimits(t *testing.T) {
 			{"容量を1バイト超過", atLimit + " ", 413, "投稿データの容量が上限を超えています"},
 			{"本文だけで容量超過", `{"title":"title","body":"` + strings.Repeat("a", maxRequestBodyBytes) + `"}`, 413, "投稿データの容量が上限を超えています"},
 			{"不正なJSON", "{", 400, "リクエストの形式が不正です"},
-		} {
-			t.Run(route.method+"/"+tc.name, func(t *testing.T) {
-				req := httptest.NewRequest(route.method, route.path, strings.NewReader(tc.body))
-				if len(tc.body) == maxRequestBodyBytes+1 {
+		}
+
+		for _, tt := range tests {
+			t.Run(route.method+"/"+tt.name, func(t *testing.T) {
+				req := httptest.NewRequest(route.method, route.path, strings.NewReader(tt.body))
+				if len(tt.body) == maxRequestBodyBytes+1 {
 					req.ContentLength = -1 // Content-Length がなくても読み取り時に判定する。
 				}
 				req = req.WithContext(withUser(req.Context(), domain.User{}))
 				rec := httptest.NewRecorder()
 				router.ServeHTTP(rec, req)
 
-				if rec.Code != tc.status || rec.Header().Get("Content-Type") != "application/problem+json" {
+				if rec.Code != tt.status || rec.Header().Get("Content-Type") != "application/problem+json" {
 					t.Fatalf("status = %d, headers = %v", rec.Code, rec.Header())
 				}
 				var got api.ProblemDetails
 				if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
 					t.Fatal(err)
 				}
-				if int(got.Status) != tc.status || got.Detail != tc.detail {
-					t.Errorf("problem = %+v, want %d %q", got, tc.status, tc.detail)
+				if int(got.Status) != tt.status || got.Detail != tt.detail {
+					t.Errorf("problem = %+v, want %d %q", got, tt.status, tt.detail)
 				}
 			})
 		}

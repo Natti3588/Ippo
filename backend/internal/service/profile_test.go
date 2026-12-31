@@ -54,7 +54,7 @@ func TestUpdateMyProfile(t *testing.T) {
 	longest := strings.Repeat("あ", 498) + "\n😀"
 	errDB := errors.New("db down")
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name       string
 		goals      []string
 		bio        string
@@ -82,24 +82,26 @@ func TestUpdateMyProfile(t *testing.T) {
 		{name: "同じ目標が2つ", goals: []string{"toeic", "toeic"}, wantDetail: goalDetail},
 		{name: "一覧を読めない", goals: []string{"toeic"}, listErr: errDB, wantErr: errDB},
 		{name: "保存できない", goals: []string{"toeic"}, replaceErr: errDB, wantErr: errDB},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &fakeLearnerRepo{listErr: tc.listErr, replaceErr: tc.replaceErr}
-			got, err := NewLearnerService(repo, nil).UpdateMyProfile(t.Context(), "user-1", tc.goals, tc.bio)
+	}
 
-			if tc.wantDetail != "" {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeLearnerRepo{listErr: tt.listErr, replaceErr: tt.replaceErr}
+			got, err := NewLearnerService(repo, nil).UpdateMyProfile(t.Context(), "user-1", tt.goals, tt.bio)
+
+			if tt.wantDetail != "" {
 				invalid, ok := errors.AsType[*domain.InvalidInputError](err)
-				if !ok || invalid.Detail != tc.wantDetail {
-					t.Fatalf("err = %v, want InvalidInputError %q", err, tc.wantDetail)
+				if !ok || invalid.Detail != tt.wantDetail {
+					t.Fatalf("err = %v, want InvalidInputError %q", err, tt.wantDetail)
 				}
 				if repo.replaced {
 					t.Fatal("不正な入力なのに保存した")
 				}
 				return
 			}
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tt.wantErr)
 				}
 				return
 			}
@@ -107,15 +109,15 @@ func TestUpdateMyProfile(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if repo.gotUserID != "user-1" || !slices.Equal(repo.gotGoalIDs, tc.wantIDs) || repo.gotBio != tc.wantBio {
-				t.Errorf("保存した値 = %q %v %q, want user-1 %v %q", repo.gotUserID, repo.gotGoalIDs, repo.gotBio, tc.wantIDs, tc.wantBio)
+			if repo.gotUserID != "user-1" || !slices.Equal(repo.gotGoalIDs, tt.wantIDs) || repo.gotBio != tt.wantBio {
+				t.Errorf("保存した値 = %q %v %q, want user-1 %v %q", repo.gotUserID, repo.gotGoalIDs, repo.gotBio, tt.wantIDs, tt.wantBio)
 			}
 			var slugs []string
 			for _, goal := range got.Goals {
 				slugs = append(slugs, goal.Slug)
 			}
-			if !slices.Equal(slugs, tc.wantSlugs) || got.Bio != tc.wantBio {
-				t.Errorf("返した値 = %v %q, want %v %q", slugs, got.Bio, tc.wantSlugs, tc.wantBio)
+			if !slices.Equal(slugs, tt.wantSlugs) || got.Bio != tt.wantBio {
+				t.Errorf("返した値 = %v %q, want %v %q", slugs, got.Bio, tt.wantSlugs, tt.wantBio)
 			}
 		})
 	}

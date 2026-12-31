@@ -48,7 +48,7 @@ func (r *commentRepo) DeleteComment(context.Context, string, string) error {
 }
 
 func TestListCommentsPaging(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		count                      int64
 		page, pages, limit, offset int32
 	}{
@@ -57,20 +57,22 @@ func TestListCommentsPaging(t *testing.T) {
 		{11, 2, 2, 10, 10},
 		{11, 3, 2, 0, 0},
 		{11, 2147483647, 2, 0, 0},
-	} {
-		repo := &commentRepo{count: tc.count}
-		got, err := NewBoardService(repo).ListComments(t.Context(), "post", tc.page)
-		if err != nil || got.TotalCount != int32(tc.count) || got.TotalPages != tc.pages || repo.limit != tc.limit || repo.offset != tc.offset {
-			t.Errorf("count=%d page=%d: got %+v, limit=%d offset=%d err=%v", tc.count, tc.page, got, repo.limit, repo.offset, err)
+	}
+
+	for _, tt := range tests {
+		repo := &commentRepo{count: tt.count}
+		got, err := NewBoardService(repo).ListComments(t.Context(), "post", tt.page)
+		if err != nil || got.TotalCount != int32(tt.count) || got.TotalPages != tt.pages || repo.limit != tt.limit || repo.offset != tt.offset {
+			t.Errorf("count=%d page=%d: got %+v, limit=%d offset=%d err=%v", tt.count, tt.page, got, repo.limit, repo.offset, err)
 		}
-		if tc.limit == 0 && len(got.Items) != 0 {
+		if tt.limit == 0 && len(got.Items) != 0 {
 			t.Errorf("expected no items, got %+v", got.Items)
 		}
 	}
 }
 
 func TestCommentBody(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name, body, want string
 	}{
 		{"empty", "", ""},
@@ -79,20 +81,22 @@ func TestCommentBody(t *testing.T) {
 		{"newlines", "\n A\nB　", "A\nB"},
 		{"max", "　" + strings.Repeat("😀", 500) + " ", strings.Repeat("😀", 500)},
 		{"too long", strings.Repeat("あ", 501), ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
 			repo := &commentRepo{comment: domain.Comment{Id: "id", AuthorID: "owner", Body: "before"}}
 			s := NewBoardService(repo)
-			created, createErr := s.CreateComment(ctx, "post", "owner", tc.body)
-			updated, updateErr := s.UpdateComment(ctx, "id", "owner", tc.body)
-			if tc.want == "" {
+			created, createErr := s.CreateComment(ctx, "post", "owner", tt.body)
+			updated, updateErr := s.UpdateComment(ctx, "id", "owner", tt.body)
+			if tt.want == "" {
 				if !errors.Is(createErr, domain.ErrInvalidInput) || !errors.Is(updateErr, domain.ErrInvalidInput) || repo.comment.Body != "before" {
 					t.Fatalf("invalid body: create=%v update=%v stored=%q", createErr, updateErr, repo.comment.Body)
 				}
 				return
 			}
-			if createErr != nil || updateErr != nil || created.Body != tc.want || updated.Body != tc.want {
+			if createErr != nil || updateErr != nil || created.Body != tt.want || updated.Body != tt.want {
 				t.Fatalf("create: %+v %v, update: %+v %v", created, createErr, updated, updateErr)
 			}
 		})
@@ -104,18 +108,20 @@ func TestCommentAuthor(t *testing.T) {
 	original := domain.Comment{Id: "id", AuthorID: "writer", Body: "before"}
 	repo := &commentRepo{comment: original}
 	s := NewBoardService(repo)
-	for _, tc := range []struct {
+	tests := []struct {
 		id, user string
 		want     error
 	}{
 		{"id", "post-owner", domain.ErrForbidden},
 		{"id", "other", domain.ErrForbidden},
 		{"missing", "writer", domain.ErrNotFound},
-	} {
-		_, updateErr := s.UpdateComment(ctx, tc.id, tc.user, "after")
-		deleteErr := s.DeleteComment(ctx, tc.id, tc.user)
-		if !errors.Is(updateErr, tc.want) || !errors.Is(deleteErr, tc.want) || repo.comment != original {
-			t.Fatalf("%s: update=%v delete=%v stored=%+v", tc.user, updateErr, deleteErr, repo.comment)
+	}
+
+	for _, tt := range tests {
+		_, updateErr := s.UpdateComment(ctx, tt.id, tt.user, "after")
+		deleteErr := s.DeleteComment(ctx, tt.id, tt.user)
+		if !errors.Is(updateErr, tt.want) || !errors.Is(deleteErr, tt.want) || repo.comment != original {
+			t.Fatalf("%s: update=%v delete=%v stored=%+v", tt.user, updateErr, deleteErr, repo.comment)
 		}
 	}
 	if _, err := s.UpdateComment(ctx, "id", "writer", "after"); err != nil || repo.comment.Body != "after" {

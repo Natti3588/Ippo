@@ -8,7 +8,7 @@ import (
 )
 
 func TestClientIP(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name      string
 		forwarded []string
 		want      string
@@ -21,16 +21,18 @@ func TestClientIP(t *testing.T) {
 		{"ヘッダーがなければ接続元", nil, "10.0.0.9/32"},
 		{"値が1つなら接続元", []string{"198.51.100.7"}, "10.0.0.9/32"},
 		{"読めない値なら接続元", []string{"unknown, 130.176.0.1"}, "10.0.0.9/32"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
 			r.RemoteAddr = "10.0.0.9:1234"
-			for _, v := range tc.forwarded {
+			for _, v := range tt.forwarded {
 				r.Header.Add("X-Forwarded-For", v)
 			}
 
-			if got := clientIP(r); got != netip.MustParsePrefix(tc.want) {
-				t.Errorf("clientIP = %v, want %v", got, tc.want)
+			if got := clientIP(r); got != netip.MustParsePrefix(tt.want) {
+				t.Errorf("clientIP = %v, want %v", got, tt.want)
 			}
 		})
 	}

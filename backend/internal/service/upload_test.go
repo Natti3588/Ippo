@@ -55,18 +55,20 @@ func TestUploadStoresJPEGAndReturnsPath(t *testing.T) {
 func TestUploadFailure(t *testing.T) {
 	input := uploadPNG(t)
 	errStore := errors.New("put failed")
-	for _, tc := range []struct {
+	tests := []struct {
 		name  string
 		store ImageStore
 		want  error
 	}{
 		{"disabled", nil, domain.ErrUploadUnavailable},
 		{"storage error", &fakeImageStore{err: errStore}, errStore},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			path, err := NewUploadService(tc.store).Upload(t.Context(), input, "image/png")
-			if !errors.Is(err, tc.want) || path != "" {
-				t.Errorf("got %q, %v; want empty path and %v", path, err, tc.want)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, err := NewUploadService(tt.store).Upload(t.Context(), input, "image/png")
+			if !errors.Is(err, tt.want) || path != "" {
+				t.Errorf("got %q, %v; want empty path and %v", path, err, tt.want)
 			}
 		})
 	}

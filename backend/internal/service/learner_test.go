@@ -57,7 +57,7 @@ func (f *fakeSummarizer) Summary(_ context.Context, userID string) (domain.Study
 func TestSearchLearners(t *testing.T) {
 	errDB := errors.New("db down")
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name     string
 		goal     string
 		page     int32
@@ -80,27 +80,29 @@ func TestSearchLearners(t *testing.T) {
 		},
 		{name: "範囲外のページ", goal: "toeic", page: 3, count: 12, wantCounted: true, wantPages: 2},
 		{name: "数を読めない", goal: "toeic", page: 1, countErr: errDB, wantErr: errDB, wantCounted: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &fakeSearchRepo{count: tc.count, countErr: tc.countErr}
-			got, err := NewLearnerService(repo, &fakeSummarizer{}).SearchLearners(t.Context(), "viewer", tc.goal, tc.page)
+	}
 
-			if repo.counted != tc.wantCounted {
-				t.Errorf("数を読んだ = %v, want %v", repo.counted, tc.wantCounted)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeSearchRepo{count: tt.count, countErr: tt.countErr}
+			got, err := NewLearnerService(repo, &fakeSummarizer{}).SearchLearners(t.Context(), "viewer", tt.goal, tt.page)
+
+			if repo.counted != tt.wantCounted {
+				t.Errorf("数を読んだ = %v, want %v", repo.counted, tt.wantCounted)
 			}
-			if tc.wantCall == nil && len(repo.listed) != 0 {
+			if tt.wantCall == nil && len(repo.listed) != 0 {
 				t.Errorf("一覧を読んだ: %+v", repo.listed)
 			}
-			if tc.wantDetail != "" {
+			if tt.wantDetail != "" {
 				invalid, ok := errors.AsType[*domain.InvalidInputError](err)
-				if !ok || invalid.Detail != tc.wantDetail {
-					t.Fatalf("err = %v, want InvalidInputError %q", err, tc.wantDetail)
+				if !ok || invalid.Detail != tt.wantDetail {
+					t.Fatalf("err = %v, want InvalidInputError %q", err, tt.wantDetail)
 				}
 				return
 			}
-			if tc.wantErr != nil {
-				if !errors.Is(err, tc.wantErr) {
-					t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("err = %v, want %v", err, tt.wantErr)
 				}
 				return
 			}
@@ -108,17 +110,17 @@ func TestSearchLearners(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got.TotalPages != tc.wantPages {
-				t.Errorf("TotalPages = %d, want %d", got.TotalPages, tc.wantPages)
+			if got.TotalPages != tt.wantPages {
+				t.Errorf("TotalPages = %d, want %d", got.TotalPages, tt.wantPages)
 			}
-			if tc.wantCall == nil {
+			if tt.wantCall == nil {
 				if len(got.Items) != 0 {
 					t.Errorf("Items = %+v, want 空", got.Items)
 				}
 				return
 			}
-			if len(repo.listed) != 1 || repo.listed[0] != *tc.wantCall || len(got.Items) != 1 {
-				t.Errorf("一覧の読み方 = %+v, Items = %+v, want %+v", repo.listed, got.Items, *tc.wantCall)
+			if len(repo.listed) != 1 || repo.listed[0] != *tt.wantCall || len(got.Items) != 1 {
+				t.Errorf("一覧の読み方 = %+v, Items = %+v, want %+v", repo.listed, got.Items, *tt.wantCall)
 			}
 		})
 	}
