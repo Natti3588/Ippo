@@ -21,23 +21,24 @@ func TestPostRequestLimits(t *testing.T) {
 	// 上限ちょうどなら、容量チェックを通過して本文の文字数エラーになる。
 	longPost := `{"title":"title","body":"` + strings.Repeat("あ", 15001) + `"}`
 	atLimit := longPost + strings.Repeat(" ", maxRequestBodyBytes-len(longPost))
-	for _, route := range []struct{ method, path string }{
+	routes := []struct{ method, path string }{
 		{http.MethodPost, "/api/posts"},
 		{http.MethodPut, "/api/posts/9d94ddc0-02b5-43f1-96fc-80d3bd01c11c"},
-	} {
-		tests := []struct {
-			name   string
-			body   string
-			status int
-			detail string
-		}{
-			{"文字数超過", longPost, 400, "本文は1文字以上15000文字以内にしてください"},
-			{"容量上限ちょうど", atLimit, 400, "本文は1文字以上15000文字以内にしてください"},
-			{"容量を1バイト超過", atLimit + " ", 413, "投稿データの容量が上限を超えています"},
-			{"本文だけで容量超過", `{"title":"title","body":"` + strings.Repeat("a", maxRequestBodyBytes) + `"}`, 413, "投稿データの容量が上限を超えています"},
-			{"不正なJSON", "{", 400, "リクエストの形式が不正です"},
-		}
+	}
+	tests := []struct {
+		name   string
+		body   string
+		status int
+		detail string
+	}{
+		{"文字数超過", longPost, 400, "本文は1文字以上15000文字以内にしてください"},
+		{"容量上限ちょうど", atLimit, 400, "本文は1文字以上15000文字以内にしてください"},
+		{"容量を1バイト超過", atLimit + " ", 413, "投稿データの容量が上限を超えています"},
+		{"本文だけで容量超過", `{"title":"title","body":"` + strings.Repeat("a", maxRequestBodyBytes) + `"}`, 413, "投稿データの容量が上限を超えています"},
+		{"不正なJSON", "{", 400, "リクエストの形式が不正です"},
+	}
 
+	for _, route := range routes {
 		for _, tt := range tests {
 			t.Run(route.method+"/"+tt.name, func(t *testing.T) {
 				req := httptest.NewRequest(route.method, route.path, strings.NewReader(tt.body))
