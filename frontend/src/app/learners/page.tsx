@@ -28,28 +28,14 @@ function LearnerSearch() {
   const params = useSearchParams();
   const { user } = useAuth();
 
+  const goal = params.get("goal") || undefined;
+
   const { data: goals, error: goalsError } = useSWR("goals", () => api.goals());
   // 設定の画面と同じキーにする。目標を選び直すと、ここにもすぐ反映される
-  const { data: profile, error: profileError } = useSWR(
-    user ? ["my-profile", user.email] : null,
-    () => api.myProfile(),
-  );
-
-  // URL に目標がないか知らない値のときは、自分の最初の目標、なければ一覧の最初の目標にする
-  const requested = goals?.find((goal) => goal.slug === params.get("goal"));
-  const initial = profile || profileError ? (profile?.goals[0] ?? goals?.[0]) : undefined;
-  const goal = (requested ?? initial)?.slug;
+  const { data: profile } = useSWR(user ? ["my-profile", user.email] : null, () => api.myProfile());
 
   const parsed = Number.parseInt(params.get("page") ?? "", 10);
   const page = Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
-
-  // 自分は結果に出ないので、キーに利用者を含める
-  const { data, error: learnersError } = useSWR(
-    user && goal ? ["learners", user.id, goal, page] : null,
-    () => api.learners(goal!, page),
-    { keepPreviousData: true },
-  );
-  const error = goalsError ?? learnersError;
 
   if (user === null) {
     const query = params.toString();
@@ -72,11 +58,12 @@ function LearnerSearch() {
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-10 md:px-5">
       <h1 className="text-2xl font-bold text-primary">ユーザー検索</h1>
 
-      {goals && goal && (
+      {goals && (
         <Selector
           label="学習目標"
           options={goals.map(({ slug, name }) => ({ value: slug, label: name }))}
           value={goal}
+          placeholder="学習目標を選択"
           // 目標は URL に出す。戻るボタンで前の目標に戻れる
           onChange={(slug) => router.push(`/learners?goal=${slug}`)}
           presentation="adaptive"
@@ -93,11 +80,30 @@ function LearnerSearch() {
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="text-error">
-          {error instanceof ApiError ? error.detail : "読み込みに失敗しました"}
-        </p>
-      )}
+      {goalsError && <ErrorMessage error={goalsError} />}
+
+      {goals &&
+        (goal ? (
+          // 前の目標の一覧やエラーを残さないよう、目標ごとに key を付けて作り直す
+          <LearnerResults key={goal} userId={user.id} goal={goal} page={page} />
+        ) : (
+          <p className="text-secondary">学習目標を選ぶと、その目標のユーザーが表示されます。</p>
+        ))}
+    </main>
+  );
+}
+
+function LearnerResults({ userId, goal, page }: { userId: string; goal: string; page: number }) {
+  // 自分は結果に出ないので、キーに利用者を含める
+  const { data, error } = useSWR(
+    ["learners", userId, goal, page],
+    () => api.learners(goal, page),
+    { keepPreviousData: true },
+  );
+
+  return (
+    <>
+      {error && <ErrorMessage error={error} />}
 
       {data && (
         <Card padding={5}>
@@ -122,6 +128,14 @@ function LearnerSearch() {
           getPageHref={(p) => `/learners?goal=${goal}&page=${p}`}
         />
       )}
-    </main>
+    </>
+  );
+}
+
+function ErrorMessage({ error }: { error: unknown }) {
+  return (
+    <p role="alert" className="text-error">
+      {error instanceof ApiError ? error.detail : "読み込みに失敗しました"}
+    </p>
   );
 }
