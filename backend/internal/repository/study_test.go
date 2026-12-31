@@ -72,11 +72,13 @@ func TestWeeklyRankingMySQL(t *testing.T) {
 	})
 
 	t.Run("1人の行と順位", func(t *testing.T) {
-		for _, want := range []domain.RankingEntry{
+		wants := []domain.RankingEntry{
 			{UserID: first, DisplayName: "A", WeeklyDays: 3, TotalDays: 3, Rank: 1},
 			{UserID: second, DisplayName: "B", WeeklyDays: 2, TotalDays: 2, Rank: 2},
 			{UserID: last, DisplayName: "D", WeeklyDays: 1, TotalDays: 3, Rank: 4},
-		} {
+		}
+
+		for _, want := range wants {
 			if got, err := repo.FindWeeklyRankingEntry(ctx, want.UserID, weekStart, weekEnd); err != nil || got != want {
 				t.Errorf("entry: %+v err=%v, want %+v", got, err, want)
 			}
