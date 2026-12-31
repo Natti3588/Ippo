@@ -71,7 +71,7 @@ func TestSearchLearners(t *testing.T) {
 		wantCall    *listCall
 	}{
 		{name: "ページ番号が0", goal: "toeic", page: 0, wantDetail: "ページ番号の指定が不正です"},
-		{name: "知らない目標", goal: "unknown", page: 1, wantDetail: "学習目標の指定が不正です"},
+		{name: "知らない目標", goal: "unknown", page: 1, wantDetail: "学習目標が見つかりません"},
 		{name: "誰もいない", goal: "toeic", page: 1, wantCounted: true, wantPages: 1},
 		{
 			name: "2ページ目は11人目から", goal: "toeic", page: 2, count: 12,

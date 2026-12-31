@@ -95,7 +95,7 @@ func (s *LearnerService) SearchLearners(ctx context.Context, viewerID, goalSlug 
 	}
 	i := slices.IndexFunc(goals, func(g domain.LearningGoal) bool { return g.Slug == goalSlug })
 	if i < 0 {
-		return domain.LearnerPage{}, &domain.InvalidInputError{Detail: "学習目標の指定が不正です"}
+		return domain.LearnerPage{}, &domain.InvalidInputError{Detail: "学習目標が見つかりません"}
 	}
 	goalID := goals[i].Id
 
