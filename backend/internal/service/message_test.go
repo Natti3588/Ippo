@@ -77,7 +77,7 @@ const (
 )
 
 func TestSend(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name      string
 		recipient string
 		body      string
@@ -90,19 +90,21 @@ func TestSend(t *testing.T) {
 		{name: "501文字", recipient: "partner", body: strings.Repeat("あ", 501), wantDetail: messageBodyDetail},
 		{name: "500文字", recipient: "partner", body: strings.Repeat("あ", 500), wantBody: strings.Repeat("あ", 500)},
 		{name: "前後の空白を除いて渡す", recipient: "partner", body: "  hi  ", wantBody: "hi"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &fakeMessageRepo{}
-			_, err := NewMessageService(repo).Send(t.Context(), "me", tc.recipient, tc.body)
-			if tc.wantDetail != "" {
-				checkInvalidInput(t, err, tc.wantDetail)
+			_, err := NewMessageService(repo).Send(t.Context(), "me", tt.recipient, tt.body)
+			if tt.wantDetail != "" {
+				checkInvalidInput(t, err, tt.wantDetail)
 				if repo.calls != 0 {
 					t.Fatal("リポジトリを呼んだ")
 				}
 				return
 			}
-			if err != nil || repo.body != tc.wantBody {
-				t.Fatalf("渡した本文 = %q, err = %v, want %q", repo.body, err, tc.wantBody)
+			if err != nil || repo.body != tt.wantBody {
+				t.Fatalf("渡した本文 = %q, err = %v, want %q", repo.body, err, tt.wantBody)
 			}
 		})
 	}
@@ -131,7 +133,7 @@ func TestMessages(t *testing.T) {
 		return out
 	}
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name          string
 		partner       string
 		before, after string
@@ -151,41 +153,45 @@ func TestMessages(t *testing.T) {
 		{name: "afterは並べ替えない", partner: "partner", after: "1", messages: messages(2, 3), want: messages(2, 3)},
 		{name: "afterで50通を超える", partner: "partner", after: "1", messages: messages(2, 52), want: messages(2, 51), wantMore: true},
 		{name: "いない相手", partner: "partner", repoErr: domain.ErrNotFound, wantErr: domain.ErrNotFound},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := &fakeMessageRepo{messages: tc.messages, err: tc.repoErr}
-			got, err := NewMessageService(repo).Messages(t.Context(), "me", tc.partner, tc.before, tc.after)
-			if tc.wantDetail != "" {
-				checkInvalidInput(t, err, tc.wantDetail)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &fakeMessageRepo{messages: tt.messages, err: tt.repoErr}
+			got, err := NewMessageService(repo).Messages(t.Context(), "me", tt.partner, tt.before, tt.after)
+			if tt.wantDetail != "" {
+				checkInvalidInput(t, err, tt.wantDetail)
 				if repo.calls != 0 {
 					t.Fatal("リポジトリを呼んだ")
 				}
 				return
 			}
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tc.wantErr)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
 			if repo.limit != 51 {
 				t.Errorf("limit = %d, want 51", repo.limit)
 			}
-			if !slices.Equal(got.Items, tc.want) || got.HasMore != tc.wantMore {
-				t.Errorf("Items = %+v, HasMore = %v, want %+v, %v", got.Items, got.HasMore, tc.want, tc.wantMore)
+			if !slices.Equal(got.Items, tt.want) || got.HasMore != tt.wantMore {
+				t.Errorf("Items = %+v, HasMore = %v, want %+v, %v", got.Items, got.HasMore, tt.want, tt.wantMore)
 			}
 		})
 	}
 }
 
 func TestListLimits(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name string
 		list func(*MessageService) error
 	}{
 		{"会話", func(s *MessageService) error { _, err := s.Conversations(t.Context(), "me"); return err }},
 		{"ブロック", func(s *MessageService) error { _, err := s.BlockedLearners(t.Context(), "me"); return err }},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &fakeMessageRepo{}
-			if err := tc.list(NewMessageService(repo)); err != nil {
+			if err := tt.list(NewMessageService(repo)); err != nil {
 				t.Fatal(err)
 			}
 			if repo.limit != 100 {
@@ -196,7 +202,7 @@ func TestListLimits(t *testing.T) {
 }
 
 func TestSelfTargets(t *testing.T) {
-	for _, tc := range []struct {
+	tests := []struct {
 		name       string
 		call       func(*MessageService) error
 		wantDetail string
@@ -223,17 +229,19 @@ func TestSelfTargets(t *testing.T) {
 			name: "ブロックの解除",
 			call: func(s *MessageService) error { return s.Unblock(t.Context(), "me", "me") },
 		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &fakeMessageRepo{}
-			err := tc.call(NewMessageService(repo))
-			if tc.wantDetail == "" {
+			err := tt.call(NewMessageService(repo))
+			if tt.wantDetail == "" {
 				if err != nil {
 					t.Fatal(err)
 				}
 				return
 			}
-			checkInvalidInput(t, err, tc.wantDetail)
+			checkInvalidInput(t, err, tt.wantDetail)
 			if repo.calls != 0 {
 				t.Fatal("リポジトリを呼んだ")
 			}

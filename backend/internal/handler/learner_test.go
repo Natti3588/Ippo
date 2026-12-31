@@ -52,7 +52,7 @@ func TestLearnerRoutes(t *testing.T) {
 	router := profileRouter(&learnerStore{})
 	toeic := []api.LearningGoal{{Slug: "toeic", Name: "TOEIC"}}
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name, path, userID string
 		want               int
 	}{
@@ -63,9 +63,11 @@ func TestLearnerRoutes(t *testing.T) {
 		{"ログインしていなければプロフィールを読めない", learnerPath + learnerID, "", 401},
 		{"IDの形が不正", learnerPath + "abc", viewerID, 400},
 		{"いない学習者", learnerPath + missingID, viewerID, 404},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			commentRequest(t, router, "GET", tc.path, tc.userID, "", tc.want)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			commentRequest(t, router, "GET", tt.path, tt.userID, "", tt.want)
 		})
 	}
 
@@ -88,20 +90,22 @@ func TestLearnerRoutes(t *testing.T) {
 		}
 	})
 
-	for _, tc := range []struct {
+	profileTests := []struct {
 		name, id string
 		wantMe   bool
 	}{
 		{"自分のプロフィール", viewerID, true},
 		{"ほかの学習者のプロフィール", learnerID, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			raw := commentRequest(t, router, "GET", learnerPath+tc.id, viewerID, "", 200)
+	}
+
+	for _, tt := range profileTests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := commentRequest(t, router, "GET", learnerPath+tt.id, viewerID, "", 200)
 			var got api.LearnerProfile
 			if err := json.Unmarshal(raw, &got); err != nil {
 				t.Fatal(err)
 			}
-			if got.Id.String() != tc.id || got.IsMe != tc.wantMe || got.DisplayName != "ねこ" || got.Bio != "毎朝30分" ||
+			if got.Id.String() != tt.id || got.IsMe != tt.wantMe || got.DisplayName != "ねこ" || got.Bio != "毎朝30分" ||
 				got.CurrentStreak != 3 || got.TotalDays != 10 || !slices.Equal(got.Goals, toeic) {
 				t.Fatalf("profile: %s", raw)
 			}

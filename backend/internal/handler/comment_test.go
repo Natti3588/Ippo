@@ -162,13 +162,15 @@ func TestCommentErrors(t *testing.T) {
 	for _, page := range []string{"0", "-1", "abc"} {
 		commentRequest(t, router, "GET", commentsPath+"?page="+page, "", "", 400)
 	}
-	for _, route := range []struct {
+	routes := []struct {
 		method, path string
 		status       int
 	}{
 		{"POST", commentsPath, 201},
 		{"PUT", commentPath, 200},
-	} {
+	}
+
+	for _, route := range routes {
 		commentRequest(t, router, route.method, route.path, "", "{", 401)
 		for _, body := range []string{"{", "{}", `{"body":"　 "}`, `{"body":"ok"}{}`, `{"body":"` + strings.Repeat("😀", 501) + `"}`} {
 			commentRequest(t, router, route.method, route.path, "writer", body, 400)

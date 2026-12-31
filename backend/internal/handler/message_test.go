@@ -87,7 +87,7 @@ func messageRouter(repo service.MessageRepository) http.Handler {
 func TestMessageRoutes(t *testing.T) {
 	readBody := `{"messageId":"` + messageID + `"}`
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name, method, path, userID, body string
 		want                             int
 	}{
@@ -104,26 +104,30 @@ func TestMessageRoutes(t *testing.T) {
 		{"自分を指す", "GET", conversationsPath + "/" + viewerID, viewerID, "", 400},
 		{"IDの形が不正", "GET", conversationsPath + "/abc", viewerID, "", 400},
 		{"自分をブロックする", "PUT", blocksPath + "/" + viewerID, viewerID, "", 400},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &messageStore{}
-			commentRequest(t, messageRouter(repo), tc.method, tc.path, tc.userID, tc.body, tc.want)
+			commentRequest(t, messageRouter(repo), tt.method, tt.path, tt.userID, tt.body, tt.want)
 			if repo.userID != "" {
 				t.Fatalf("リポジトリを呼んだ: %+v", repo)
 			}
 		})
 	}
 
-	for _, tc := range []struct{ name, path, want string }{
+	bodyTests := []struct{ name, path, want string }{
 		{"unread-countはlearnerIdに取られない", conversationsPath + "/unread-count", `{"count":2}`},
 		{"会話がなければ空の配列", conversationsPath, `[]`},
 		{"ブロックがなければ空の配列", blocksPath, `[]`},
 		{"会話のない相手のメッセージ", partnerPath + "/messages", `{"hasMore":false,"items":[]}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			raw := commentRequest(t, messageRouter(&messageStore{}), "GET", tc.path, viewerID, "", 200)
-			if got := strings.TrimSpace(string(raw)); got != tc.want {
-				t.Fatalf("body = %s, want %s", got, tc.want)
+	}
+
+	for _, tt := range bodyTests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := commentRequest(t, messageRouter(&messageStore{}), "GET", tt.path, viewerID, "", 200)
+			if got := strings.TrimSpace(string(raw)); got != tt.want {
+				t.Fatalf("body = %s, want %s", got, tt.want)
 			}
 		})
 	}
@@ -140,36 +144,40 @@ func TestMessageRoutes(t *testing.T) {
 		}
 	})
 
-	for _, tc := range []struct {
+	restrictionTests := []struct {
 		restriction domain.SendRestriction
 		detail      string
 	}{
 		{domain.SendAwaitingReply, "相手から返事が来るまで、次のメッセージは送れません"},
 		{domain.SendBlocking, "ブロックしています。解除は相手のプロフィールからできます"},
 		{domain.SendUnavailable, "このユーザーにはメッセージを送れません"},
-	} {
-		t.Run("送れない理由 "+string(tc.restriction), func(t *testing.T) {
-			repo := &messageStore{sendErr: &domain.SendRestrictedError{Restriction: tc.restriction}}
+	}
+
+	for _, tt := range restrictionTests {
+		t.Run("送れない理由 "+string(tt.restriction), func(t *testing.T) {
+			repo := &messageStore{sendErr: &domain.SendRestrictedError{Restriction: tt.restriction}}
 			raw := commentRequest(t, messageRouter(repo), "POST", partnerPath+"/messages", viewerID, `{"body":"hi"}`, 403)
 			var got api.ProblemDetails
-			if err := json.Unmarshal(raw, &got); err != nil || got.Detail != tc.detail {
+			if err := json.Unmarshal(raw, &got); err != nil || got.Detail != tt.detail {
 				t.Fatalf("problem: %s", raw)
 			}
 		})
 	}
 
-	for _, tc := range []struct {
+	stateTests := []struct {
 		name        string
 		restriction domain.SendRestriction
 		want        string
 	}{
 		{"送れる状態", domain.SendAllowed, `{"canSend":true,"partner":{"displayName":"ねこ","id":"` + learnerID + `"}}`},
 		{"送れない状態", domain.SendUnavailable, `{"canSend":false,"partner":{"displayName":"ねこ","id":"` + learnerID + `"},"restriction":"unavailable"}`},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			raw := commentRequest(t, messageRouter(&messageStore{restriction: tc.restriction}), "GET", partnerPath, viewerID, "", 200)
-			if got := strings.TrimSpace(string(raw)); got != tc.want {
-				t.Fatalf("state = %s, want %s", got, tc.want)
+	}
+
+	for _, tt := range stateTests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := commentRequest(t, messageRouter(&messageStore{restriction: tt.restriction}), "GET", partnerPath, viewerID, "", 200)
+			if got := strings.TrimSpace(string(raw)); got != tt.want {
+				t.Fatalf("state = %s, want %s", got, tt.want)
 			}
 		})
 	}
@@ -183,17 +191,19 @@ func TestMessageRoutes(t *testing.T) {
 		}
 	})
 
-	for _, tc := range []struct {
+	writeTests := []struct {
 		name, method, path, body, readID string
 	}{
 		{"読んだところ", "PUT", partnerPath + "/read", readBody, messageID},
 		{"ブロック", "PUT", blocksPath + "/" + learnerID, "", ""},
 		{"ブロックの解除", "DELETE", blocksPath + "/" + learnerID, "", ""},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+	}
+
+	for _, tt := range writeTests {
+		t.Run(tt.name, func(t *testing.T) {
 			repo := &messageStore{}
-			commentRequest(t, messageRouter(repo), tc.method, tc.path, viewerID, tc.body, 204)
-			if repo.userID != viewerID || repo.partnerID != learnerID || repo.readID != tc.readID {
+			commentRequest(t, messageRouter(repo), tt.method, tt.path, viewerID, tt.body, 204)
+			if repo.userID != viewerID || repo.partnerID != learnerID || repo.readID != tt.readID {
 				t.Fatalf("渡した値: %+v", repo)
 			}
 		})

@@ -54,7 +54,7 @@ func TestUploadsCreate(t *testing.T) {
 		t.Fatal("expected a PNG larger than the default request limit")
 	}
 
-	for _, tc := range []struct {
+	tests := []struct {
 		name     string
 		data     []byte
 		mime     string
@@ -69,18 +69,20 @@ func TestUploadsCreate(t *testing.T) {
 		{"S3 denied", input, "image/png", true, 403, 500},
 		{"S3 unavailable", input, "image/png", true, 503, 503},
 		{"created", input, "image/png", true, 200, 201},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			storedPath, putStatus = "", tc.s3Status
-			req := httptest.NewRequest(http.MethodPost, "/api/uploads", bytes.NewReader(tc.data))
-			req.Header.Set("Content-Type", tc.mime)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			storedPath, putStatus = "", tt.s3Status
+			req := httptest.NewRequest(http.MethodPost, "/api/uploads", bytes.NewReader(tt.data))
+			req.Header.Set("Content-Type", tt.mime)
 			req.ContentLength = -1
-			if tc.auth {
+			if tt.auth {
 				req = req.WithContext(withUser(req.Context(), domain.User{}))
 			}
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
-			if rec.Code != tc.status || (storedPath != "") != (tc.s3Status != 0) {
+			if rec.Code != tt.status || (storedPath != "") != (tt.s3Status != 0) {
 				t.Fatalf("status %d, S3 path %q, body %s", rec.Code, storedPath, rec.Body)
 			}
 			if rec.Code != http.StatusCreated {
