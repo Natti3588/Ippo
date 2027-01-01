@@ -1,6 +1,6 @@
 # Ippo
 
-Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学習を記録できる Web アプリです。
+Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学習記録や同じ目標を持つ学習者とのやり取りができる Web アプリです。
 
 [https://natti-web.com](https://natti-web.com) で公開しています。
 [掲示板](https://natti-web.com/posts) と [今週のランキング](https://natti-web.com/study) は、会員登録なしで閲覧できます。
@@ -9,13 +9,11 @@ Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学
 
 ## 主な機能
 
-- 会員登録・ログイン・ログアウト
-- トピックごとに投稿を閲覧
-- Markdown での投稿と画像の添付
-- 自分の投稿を編集・削除
-- ほかの人の投稿に「いいね」
-- 毎日の学習を記録し、連続学習日数や累計学習日数を確認
-- 今週の学習日数をランキングで確認
+- **アカウント・プロフィール**　会員登録・ログイン・ログアウト、名前の変更、学習目標や自己紹介の設定
+- **掲示板**　トピックごとの投稿閲覧（人気順・新しい順・古い順）、Markdown での投稿と画像添付、自分の投稿の編集・削除、「いいね」、コメントの投稿・編集・削除
+- **学習記録とランキング**　毎日の学習記録、連続学習日数・最長連続学習日数・累計学習日数の確認、今週の学習日数ランキング
+- **ユーザー検索**　同じ学習目標を持つユーザーの検索とプロフィールの閲覧
+- **メッセージ**　ユーザー同士の 1 対 1 メッセージ、未読確認、ブロック・ブロック解除（初回送信後は相手から返信があるまで続けて送れない制限あり）
 
 ## 画面イメージ
 
@@ -27,11 +25,11 @@ Ippo は、英語の勉強法やおすすめの教材を共有し、毎日の学
 
 | 領域 | 使用技術 |
 | --- | --- |
-| [フロントエンド](frontend/src/app/) | Next.js 16（App Router）、React 19、TypeScript、SWR、Tailwind CSS |
+| [フロントエンド](frontend/src/app/) | Next.js 16（App Router）、React 19、TypeScript、SWR、React Hook Form、Tailwind CSS |
 | [バックエンド](backend/cmd/server/main.go) | Go 1.27、標準ライブラリの `net/http` |
 | [API 定義](api/main.tsp) | TypeSpec、OpenAPI、oapi-codegen、openapi-typescript |
 | [データベース](backend/internal/database/) | MySQL 8.4、sqlc、golang-migrate |
-| [インフラ](infra/) | Terraform、AWS（CloudFront、ALB、ECS Fargate、ECR、RDS、S3、EventBridge Scheduler、Lambda） |
+| [インフラ](infra/) | Terraform、AWS（CloudFront、ALB、ECS Fargate、ECR、RDS、S3、EventBridge、EventBridge Scheduler、Lambda、CloudWatch、SNS） |
 
 ## インフラ構成
 
@@ -51,7 +49,7 @@ CloudFront は `/uploads/*` 以外のリクエストを VPC オリジン経由�
 
 ## ローカルでの起動方法
 
-Docker Compose、Go 1.27.3 以上、Node.js 24 を用意してください。
+Docker Compose、Go 1.27.5 以上、Node.js 24 を用意してください。
 以下のコマンドはリポジトリのルートから実行します。
 
 ### 1. MySQL と Go API
@@ -82,17 +80,24 @@ npm run dev
 
 ## テスト
 
-リポジトリのルートから実行します。MySQL の起動は不要です。
+リポジトリのルートから実行します。通常のテストは MySQL を起動せずに実行できます。
 
 ```bash
 cd backend
 go test ./...
 ```
 
+リポジトリ層のテストも MySQL に対して実行したい場合は、マイグレーション済みの DB の接続先を `IPPO_TEST_DATABASE_URL` に指定します。
+
+```bash
+cd backend
+IPPO_TEST_DATABASE_URL='user:password@tcp(localhost:3307)/mydb' go test ./...
+```
+
 ## CI/CD
 
 `main` 向けのプルリクエストと `main` へのプッシュで [CI](.github/workflows/ci.yaml) が動きます。
-Go のテストとビルド、フロントエンドの静的解析とビルド、TypeSpec のコンパイル、Terraform の書式と構文を確認します。
+Go の静的解析・ビルド・テスト、フロントエンドの静的解析とビルド、TypeSpec のコンパイル、Terraform の書式と構文を確認します。
 
 `main` へのプッシュで CI が通ると、[GitHub Actions](.github/workflows/cd.yaml) が Go と Next.js のコンテナイメージを ECR に登録し、ECS のサービスを更新します。
 Terraform の変更は手動で適用します。
