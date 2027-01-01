@@ -1796,6 +1796,10 @@ components:
         body:
           type: string
           description: 本文
+        authorId:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い
         authorName:
           type: string
           description: 投稿者の名前
@@ -1874,6 +1878,10 @@ components:
         hasImage:
           type: boolean
           description: 本文に画像（![説明](URL) の形）があるかどうか。 先頭200文字より後ろにある画像も含む
+        authorId:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い
         authorName:
           type: string
           description: 投稿者の名前

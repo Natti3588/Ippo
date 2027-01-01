@@ -279,6 +279,9 @@ type MyProfile struct {
 
 // Post トピックに書き込む投稿
 type Post struct {
+	// AuthorId 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い
+	AuthorId *Uuid `json:"authorId,omitempty"`
+
 	// AuthorName 投稿者の名前
 	AuthorName string `json:"authorName"`
 
@@ -322,6 +325,9 @@ type PostPage struct {
 
 // PostSummary 一覧に並べる投稿。 本文は先頭200文字までしか含まない
 type PostSummary struct {
+	// AuthorId 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い
+	AuthorId *Uuid `json:"authorId,omitempty"`
+
 	// AuthorName 投稿者の名前
 	AuthorName string `json:"authorName"`
 

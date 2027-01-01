@@ -24,6 +24,9 @@ model Post {
   @doc("本文")
   body: string;
 
+  @doc("投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い")
+  authorId?: uuid;
+
   @doc("投稿者の名前")
   authorName: string;
 
@@ -65,6 +68,9 @@ model PostSummary {
 
   @doc("本文に画像（![説明](URL) の形）があるかどうか。 先頭200文字より後ろにある画像も含む")
   hasImage: boolean;
+
+  @doc("投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い")
+  authorId?: uuid;
 
   @doc("投稿者の名前")
   authorName: string;
