@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/format";
 import { safeNextPath } from "@/lib/next-path";
 import { BOARD_HREF, boardHref } from "@/lib/topics";
 import { showToast } from "@/lib/toast";
+import { AuthorName } from "@/components/AuthorName";
 import { CommentSection } from "@/components/CommentSection";
 import { Markdown } from "@/components/Markdown";
 import { PageColumns } from "@/components/PageColumns";
@@ -100,7 +101,7 @@ export default function PostDetailPage() {
             <header className="flex flex-col gap-2 border-b border-border pb-5">
               <h1 className="text-2xl font-bold text-pretty wrap-anywhere">{post.title}</h1>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
-                <span className="wrap-anywhere">{post.authorName}</span>
+                <AuthorName post={post} />
                 <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>
                 {/* いいねした人が見た内容と、今の内容が違うことがあるので示す */}
                 {post.updatedAt && <span>編集済み</span>}
