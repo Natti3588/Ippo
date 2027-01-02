@@ -42,11 +42,14 @@ func toDomainSortOrder(sort *api.SortOrder) (domain.SortOrder, bool) {
 //
 // isMine は viewerID との比較で決める。ドメインに持たせないのは、
 // 「自分のものか」が投稿の属性ではなく、誰が見ているかによって変わるためである。
-// authorId そのものは API に出さない。クライアントが他人の識別子を知る必要がない。
 func toAPIPost(p domain.Post, viewerID string) (api.Post, error) {
 	id, err := uuid.Parse(p.Id)
 	if err != nil {
 		return api.Post{}, fmt.Errorf("投稿ID: %qの解析に失敗: %w", p.Id, err)
+	}
+	authorID, err := visibleAuthorID(p.AuthorID, viewerID)
+	if err != nil {
+		return api.Post{}, err
 	}
 
 	var updatedAt *time.Time
@@ -58,6 +61,7 @@ func toAPIPost(p domain.Post, viewerID string) (api.Post, error) {
 		Id:           id,
 		Title:        p.Title,
 		Body:         p.Body,
+		AuthorId:     authorID,
 		AuthorName:   p.AuthorName,
 		LikeCount:    p.LikeCount,
 		CommentCount: p.CommentCount,
@@ -67,6 +71,21 @@ func toAPIPost(p domain.Post, viewerID string) (api.Post, error) {
 		UpdatedAt:    updatedAt,
 		Topic:        api.Topic{Slug: p.Topic.Slug, Name: p.Topic.Name},
 	}, nil
+}
+
+// visibleAuthorID は閲覧者に見せてよい投稿者の ID を返す。未ログインなら nil。
+//
+// プロフィールはログインした人だけが見られる。ID は UUIDv7 で登録時刻も読み取れるため、
+// 未ログインの人には渡さない。
+func visibleAuthorID(authorID, viewerID string) (*uuid.UUID, error) {
+	if viewerID == "" {
+		return nil, nil
+	}
+	id, err := uuid.Parse(authorID)
+	if err != nil {
+		return nil, fmt.Errorf("投稿者ID: %qの解析に失敗: %w", authorID, err)
+	}
+	return &id, nil
 }
 
 func toAPIPostSummaries(posts []domain.PostSummary, viewerID string) ([]api.PostSummary, error) {
@@ -86,6 +105,10 @@ func toAPIPostSummary(p domain.PostSummary, viewerID string) (api.PostSummary, e
 	if err != nil {
 		return api.PostSummary{}, fmt.Errorf("投稿ID: %qの解析に失敗: %w", p.Id, err)
 	}
+	authorID, err := visibleAuthorID(p.AuthorID, viewerID)
+	if err != nil {
+		return api.PostSummary{}, err
+	}
 
 	return api.PostSummary{
 		Id:           id,
@@ -93,6 +116,7 @@ func toAPIPostSummary(p domain.PostSummary, viewerID string) (api.PostSummary, e
 		BodyPreview:  p.BodyPreview,
 		Truncated:    p.Truncated,
 		HasImage:     p.HasImage,
+		AuthorId:     authorID,
 		AuthorName:   p.AuthorName,
 		LikeCount:    p.LikeCount,
 		CommentCount: p.CommentCount,

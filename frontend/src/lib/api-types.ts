@@ -706,6 +706,8 @@ export interface components {
             title: string;
             /** @description 本文 */
             body: string;
+            /** @description 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い */
+            authorId?: components["schemas"]["uuid"];
             /** @description 投稿者の名前 */
             authorName: string;
             /**
@@ -756,6 +758,8 @@ export interface components {
             truncated: boolean;
             /** @description 本文に画像（![説明](URL) の形）があるかどうか。 先頭200文字より後ろにある画像も含む */
             hasImage: boolean;
+            /** @description 投稿者の利用者ID。 プロフィールへのリンクに使う。 未ログインなら無い */
+            authorId?: components["schemas"]["uuid"];
             /** @description 投稿者の名前 */
             authorName: string;
             /**

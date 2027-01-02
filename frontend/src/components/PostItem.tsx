@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { PostSummary } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { boardHref } from "@/lib/topics";
+import { AuthorName } from "@/components/AuthorName";
 import { Markdown } from "@/components/Markdown";
 
 export function PostItem({
@@ -64,7 +65,7 @@ export function PostItem({
 
         <div className="grow" />
 
-        <span className="wrap-anywhere">{post.authorName}</span>
+        <AuthorName post={post} />
         <span>{formatDate(post.createdAt)}</span>
 
         <Link

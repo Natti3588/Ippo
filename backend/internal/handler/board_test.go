@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -61,5 +62,56 @@ func TestPostRequestLimits(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+type postStore struct {
+	service.BoardRepository
+}
+
+func (postStore) GetPost(context.Context, string, string) (domain.Post, error) {
+	return domain.Post{Id: postIDForComments, AuthorID: learnerID, AuthorName: "ねこ"}, nil
+}
+
+func (postStore) CountPosts(context.Context) (int64, error) { return 1, nil }
+
+func (postStore) ListPosts(context.Context, domain.SortOrder, string, int32, int32) ([]domain.PostSummary, error) {
+	return []domain.PostSummary{{Id: postIDForComments, AuthorID: learnerID, AuthorName: "ねこ"}}, nil
+}
+
+// 投稿者の ID は、ログインしている人にだけ返す。
+func TestPostAuthorID(t *testing.T) {
+	router := commentRouter(postStore{})
+	tests := []struct {
+		name, userID string
+		wantAuthorID string
+		wantIsMine   bool
+	}{
+		{"未ログイン", "", "", false},
+		{"本人", learnerID, learnerID, true},
+		{"第三者", viewerID, learnerID, false},
+	}
+
+	type author struct {
+		AuthorID   string `json:"authorId"`
+		AuthorName string `json:"authorName"`
+		IsMine     bool   `json:"isMine"`
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := author{AuthorID: tt.wantAuthorID, AuthorName: "ねこ", IsMine: tt.wantIsMine}
+
+			var post author
+			raw := commentRequest(t, router, "GET", "/api/posts/"+postIDForComments, tt.userID, "", 200)
+			if err := json.Unmarshal(raw, &post); err != nil || post != want {
+				t.Errorf("投稿詳細 = %s, want %+v", raw, want)
+			}
+
+			var page struct{ Items []author }
+			raw = commentRequest(t, router, "GET", "/api/posts", tt.userID, "", 200)
+			if err := json.Unmarshal(raw, &page); err != nil || len(page.Items) != 1 || page.Items[0] != want {
+				t.Errorf("投稿一覧 = %s, want %+v", raw, want)
+			}
+		})
 	}
 }
